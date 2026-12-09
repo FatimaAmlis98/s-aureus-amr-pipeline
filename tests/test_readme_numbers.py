@@ -157,5 +157,12 @@ def test_cohort_temporal_skew(readme):
     assert f"all {len(acc)} assemblies come from {acc.bioproject.nunique()} distinct BioProjects" in readme
 
 
+def test_layout_block_lists_every_test_file(readme):
+    """The layout section has drifted out of date twice."""
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        assert path.name in readme, (
+            f"{path.name} exists but the README's repository layout does not list it")
+
+
 def test_no_em_or_en_dashes(readme):
     assert "\u2014" not in readme and "\u2013" not in readme

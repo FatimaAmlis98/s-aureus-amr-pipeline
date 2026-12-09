@@ -211,6 +211,7 @@ tests/
   test_qc_gc_and_classes.py   GC gate and the acquired/point split
   test_mec_definition.py      notebook and scripts agree on the mec complex
   test_metadata_parsing.py    both NCBI metadata schemas, and a missing report
+  test_guards.py              the filters, gates and control checks that must not fail open
   test_readme_numbers.py      every number in this README, recomputed from results/
 notebooks/
   01_amr_analysis.ipynb    prevalence, co-occurrence, mec-stratified comparison
