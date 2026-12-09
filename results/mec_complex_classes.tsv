@@ -1,0 +1,8 @@
+category	assemblies	definition
+class_A_complete	40	mecA/C with intact mecR1 and mecI
+class_B_truncated	22	mecA/C with truncated mecR1 and no mecI
+mecA_only_no_mecR1_call	6	mecA/C with no mecR1 call; deletion and contig break cannot be separated
+discordant_intact_mecR1_no_mecI	0	expected 0
+discordant_mecI_no_intact_mecR1	0	expected 0
+complex_component_outside_mecA	0	expected 0
+mec_positive_total	68	denominator

@@ -53,13 +53,17 @@ class TestAssemblyQC(unittest.TestCase):
             "max_contigs": 500,
             "min_n50_bp": 20000,
             "max_n_fraction": 0.02,
+            "min_gc_percent": 32.0,
+            "max_gc_percent": 33.5,
         }
-        good = {"total_length_bp": 2800000, "contig_count": 20, "n50_bp": 250000, "n_fraction": 0.001}
+        good = {"total_length_bp": 2800000, "contig_count": 20, "n50_bp": 250000,
+                "n_fraction": 0.001, "gc_percent": 32.8}
         ok, reasons = qc_assemblies.evaluate_qc(good, thresholds)
         self.assertTrue(ok)
         self.assertEqual(reasons, [])
 
-        bad = {"total_length_bp": 1500000, "contig_count": 650, "n50_bp": 10000, "n_fraction": 0.05}
+        bad = {"total_length_bp": 1500000, "contig_count": 650, "n50_bp": 10000,
+               "n_fraction": 0.05, "gc_percent": 32.8}  # in band: this case tests the other four gates
         ok_bad, bad_reasons = qc_assemblies.evaluate_qc(bad, thresholds)
         self.assertFalse(ok_bad)
         self.assertEqual(len(bad_reasons), 4)

@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -155,6 +156,12 @@ def download_and_extract(accessions: list[str], out_fasta_dir: Path, out_metadat
             writer = csv.DictWriter(fh, fieldnames=fieldnames, delimiter="\t")
             writer.writeheader()
             for acc in accessions:
+                if acc not in meta_map:
+                    # Defaulting to "unlabeled" without saying so would report a
+                    # parsing miss as a genuine absence of any MRSA mention.
+                    print(f"WARNING: {acc} has no record in the assembly data report; "
+                          f"its metadata columns will be empty and its label defaults "
+                          f"to unlabeled", file=sys.stderr)
                 row = meta_map.get(acc, {"accession": acc, "metadata_mrsa_label": "unlabeled"})
                 writer.writerow({k: row.get(k, "") for k in fieldnames})
 

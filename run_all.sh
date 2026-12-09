@@ -2,11 +2,21 @@
 set -euo pipefail
 
 # Usage:
-#   bash run_all.sh          # Runs active config/config.yaml (test set by default)
+#   bash run_all.sh          # Refuses: a mode is required
 #   bash run_all.sh main     # Runs main accession list (config/accessions_main.tsv)
 #   bash run_all.sh test     # Runs 4-genome test set (config/accessions_test.tsv)
 
-MODE="${1:-default}"
+MODE="${1:-}"
+case "${MODE}" in
+  main|test) ;;
+  *)
+    echo "Usage: bash run_all.sh [main|test]" >&2
+    echo "Refusing to run without an explicit mode. An unqualified run would send" >&2
+    echo "whichever accession list config/config.yaml points at into results/, which" >&2
+    echo "can overwrite the committed cohort output with the 4 control genomes." >&2
+    exit 2
+    ;;
+esac
 CORES="${CORES:-4}"
 DB_PARENT="data/amrfinder_db"
 
@@ -40,11 +50,26 @@ fi
 echo "Running Snakemake workflow (${MODE}) with ${CORES} cores..."
 snakemake --snakefile workflow/Snakefile --cores "${CORES}" ${CONFIG_OVERRIDE}
 
+# Record what actually produced these calls. The database release changes the calls,
+# so pinning the software alone does not pin the result.
+mkdir -p "${RESULTS_DIR}"
+{
+  echo "run_mode: ${MODE}"
+  echo "run_date_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "amrfinder_db_version: $(basename "$(readlink -f "${DB_PARENT}/latest" 2>/dev/null || echo unknown)")"
+  echo "amrfinder_version: $(amrfinder --version 2>/dev/null || echo unknown)"
+} > "${RESULTS_DIR}/run_provenance.txt"
+echo "Wrote ${RESULTS_DIR}/run_provenance.txt"
+
 echo "Summarising acquired genes versus point mutations..."
 python scripts/determinant_classes.py \
   --long "${RESULTS_DIR}/amr_long.tsv" \
   --matrix "${RESULTS_DIR}/amr_matrix.tsv" \
   --out "${RESULTS_DIR}/determinant_class_summary.tsv"
+
+python scripts/mec_complex_classes.py \
+  --long "${RESULTS_DIR}/amr_long.tsv" \
+  --out "${RESULTS_DIR}/mec_complex_classes.tsv"
 
 if [ "${MODE}" = "test" ]; then
   echo "Checking control genomes against their known mecA status..."

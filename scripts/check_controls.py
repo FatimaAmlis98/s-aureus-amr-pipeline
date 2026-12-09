@@ -16,14 +16,18 @@ from pathlib import Path
 import pandas as pd
 
 from mec_genes import MEC_COMPLEX_GENES
+from mec_complex_classes import classify
 
 EXPECTED_COL = "expected_mecA_status"
+COMPLEX_COL = "expected_mec_complex"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--expected", type=Path, default=Path("config/accessions_test.tsv"))
     ap.add_argument("--matrix", type=Path, default=Path("results_test/amr_matrix.tsv"))
+    ap.add_argument("--long", type=Path, default=Path("results_test/amr_long.tsv"),
+                    help="call table with pct_coverage, for the mec complex class check")
     ap.add_argument("--gene", default="mecA")
     args = ap.parse_args()
 
@@ -37,6 +41,10 @@ def main() -> int:
         called = dict(zip(matrix["accession"], matrix[args.gene].astype(int)))
     else:
         # The gene was detected in no assembly, so it has no column in the matrix.
+        # Say so: silently treating every control as negative would let a run in
+        # which the gene was never called pass whenever all controls expect negative.
+        print(f"WARNING: {args.gene} has no column in {args.matrix}, so it was "
+              f"detected in no assembly of this run.", file=sys.stderr)
         called = {acc: 0 for acc in matrix["accession"]}
 
     failures = 0
@@ -69,11 +77,37 @@ def main() -> int:
             print(f"{acc:<18} {'':<24} {'no mec':<10} {','.join(hits):<10} MISMATCH")
             failures += 1
 
+    # The validation claim is structural: a class A complex carries an intact mecR1
+    # with mecI, a class B complex carries a truncated mecR1 and no mecI. Presence or
+    # absence alone cannot tell them apart, so this reads coverage from the call table.
+    if COMPLEX_COL in expected.columns:
+        if not args.long.exists():
+            print(f"ERROR: {args.long} not found, so the mec complex class cannot be "
+                  f"checked", file=sys.stderr)
+            return 2
+        groups = classify(pd.read_csv(args.long, sep="\t"))
+        observed = {}
+        for label in ("class_A", "class_B", "mecA_only"):
+            for acc in groups[label]:
+                observed[acc] = label
+        print()
+        print(f"{'accession':<18} {'strain':<24} {'expected':<10} {'observed':<10} result")
+        for _, row in expected.iterrows():
+            acc = str(row["accession"])
+            strain = str(row.get("strain_label", ""))
+            want = str(row[COMPLEX_COL]).strip().lower()
+            got = observed.get(acc, "none")
+            ok = want == got
+            print(f"{acc:<18} {strain:<24} {want:<10} {got:<10} "
+                  f"{'ok' if ok else 'MISMATCH'}")
+            failures += 0 if ok else 1
+
     print()
     if failures:
         print(f"FAILED: {failures} control(s) did not match expectation", file=sys.stderr)
         return 1
-    print(f"All {len(expected)} controls match their expected {args.gene} status.")
+    print(f"All {len(expected)} controls match their expected {args.gene} status "
+          f"and mec complex class.")
     return 0
 
 

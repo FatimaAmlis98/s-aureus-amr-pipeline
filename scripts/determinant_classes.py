@@ -23,7 +23,9 @@ from mec_genes import MEC_COMPLEX_GENES
 def classify(long_df: pd.DataFrame) -> set[str]:
     """Gene symbols reported as curated point mutations by AMRFinderPlus."""
     subtype = long_df["subtype"].astype(str).str.upper()
-    return set(long_df.loc[subtype == "POINT", "gene_symbol"])
+    # POINT and POINT_DISRUPT are both curated chromosomal mutations rather than
+    # acquired genes, so match the prefix and not the exact string.
+    return set(long_df.loc[subtype.astype(str).str.startswith("POINT"), "gene_symbol"])
 
 
 def per_isolate(long_df: pd.DataFrame, accessions: list[str], point_genes: set[str]) -> pd.DataFrame:

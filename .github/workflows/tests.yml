@@ -21,6 +21,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test dependencies
-        run: pip install "pandas>=2.2" "scipy>=1.13" pyyaml pytest
+        run: pip install "pandas>=2.2" "numpy>=1.26" "scipy>=1.13" pyyaml pytest
       - name: Run unit tests
         run: pytest -q tests/

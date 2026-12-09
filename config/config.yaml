@@ -2,7 +2,7 @@
 
 # Active accession list: switch between config/accessions_test.tsv (4 isolates)
 # and config/accessions_main.tsv (generated via scripts/select_accessions.py)
-accessions_file: "config/accessions_test.tsv"
+accessions_file: "config/accessions_main.tsv"
 
 # Local path where `amrfinder_update -d data/amrfinder_db` installs the DB.
 # Pointing to `latest` keeps the DB path explicit and reproducible.

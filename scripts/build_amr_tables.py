@@ -47,8 +47,14 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
         return pd.DataFrame(columns=LONG_COLUMNS)
 
     renamed = df.rename(columns=COLUMN_ALIASES).copy()
-    if "Type" in renamed.columns:
-        renamed = renamed[renamed["Type"].astype(str).str.upper() == "AMR"]
+    if "Type" not in renamed.columns:
+        raise KeyError(
+            "AMRFinderPlus output has no element-type column, so the AMR filter cannot "
+            "be applied and --plus stress and virulence loci would be counted as "
+            "resistance determinants. Check COLUMN_ALIASES against the real header: "
+            f"{sorted(df.columns)}"
+        )
+    renamed = renamed[renamed["Type"].astype(str).str.upper() == "AMR"]
 
     if renamed.empty:
         return pd.DataFrame(columns=LONG_COLUMNS)
@@ -58,7 +64,7 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
             "accession": accession,
             "gene_symbol": renamed["Element symbol"].astype(str),
             "element_name": renamed.get("Element name", pd.Series("", index=renamed.index)).astype(str),
-            "type": renamed.get("Type", pd.Series("AMR", index=renamed.index)).astype(str),
+            "type": renamed["Type"].astype(str),
             "subtype": renamed.get("Subtype", pd.Series("", index=renamed.index)).astype(str),
             "drug_class": renamed.get("Class", pd.Series("", index=renamed.index)).fillna("").astype(str),
             "subclass": renamed.get("Subclass", pd.Series("", index=renamed.index)).fillna("").astype(str),

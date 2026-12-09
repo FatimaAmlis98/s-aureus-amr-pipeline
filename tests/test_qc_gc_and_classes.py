@@ -49,12 +49,15 @@ class TestGcGate(unittest.TestCase):
         self.assertTrue(any("gc_percent<" in x for x in r_low))
         self.assertTrue(any("gc_percent>" in x for x in r_high))
 
-    def test_gate_is_optional(self) -> None:
-        """Configs without GC keys must still work, so older runs stay reproducible."""
+    def test_missing_gc_keys_raise_rather_than_skipping_the_gate(self) -> None:
+        """A dropped or misspelled GC key used to disable the gate in silence.
+
+        An earlier version of this test asserted the opposite: that an assembly at
+        45% GC passes when the keys are absent. That locked in a silent failure.
+        """
         out_of_band = {**GOOD_METRICS, "gc_percent": 45.0}
-        ok, reasons = qc_assemblies.evaluate_qc(out_of_band, BASE_THRESHOLDS)
-        self.assertTrue(ok)
-        self.assertEqual(reasons, [])
+        with self.assertRaises(KeyError):
+            qc_assemblies.evaluate_qc(out_of_band, BASE_THRESHOLDS)
 
 
 class TestDeterminantClasses(unittest.TestCase):

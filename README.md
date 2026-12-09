@@ -34,23 +34,25 @@ The eight most prevalent of the 77 determinants detected are shown below; the fu
 | `tet(38)` | 80 | 100% |
 | `mepA` | 80 | 100% |
 | *mecA* | 68 | 85% |
+| `fosB` | 65 | 81% |
 | *mecR1* | 62 | 78% |
 | `gyrA_S84L` | 57 | 71% |
-| `erm(A)` | 46 | 58% |
-| `blaZ` | 46 | 58% |
-| *mecI* | 40 | 50% |
+| `blaI` | 55 | 69% |
+| `blaR1` | 48 | 60% |
+
+Three determinants discussed below sit just outside that set: `blaZ` and `erm(A)` at 46 assemblies (58%, joint tenth) and *mecI* at 40 (50%, fifteenth of 77).
 
 Three observations worth stating plainly.
 
 **`tet(38)` and `mepA` are present in every assembly.** Both are chromosomal multidrug efflux pumps belonging to the *S. aureus* core genome rather than acquired resistance elements. Including them in a resistance gene burden count inflates every isolate equally. The co-occurrence analysis in figure 3 excludes determinants outside 5% to 95% prevalence, so they drop out there automatically, but they appear in figure 2 and should be read as intrinsic rather than acquired.
 
-**At least 28 of the 68 *mecA*-positive assemblies lack *mecI*.** The gradient from *mecA* (68) through *mecR1* (62) to *mecI* (40) is the signature of class B *mec* complexes, carried by the SCC*mec* type IV elements typical of community-associated lineages. The structural distinction seen in the two control strains is therefore present across the cohort, not an artefact of those two genomes.
+**The *mec* complex splits cleanly into class A and class B, and only coverage reveals it.** *mecR1* coverage is bimodal rather than graded: 40 calls at full coverage and 23 calls truncated to between 52.1% and 55.6%, which is the same truncation measured in the USA300 control. A presence/absence matrix records both as present, so the apparent gradient from *mecA* (68) through *mecR1* (62) to *mecI* (40) is an artefact of discarding the coverage column. Stratifying the 68 *mecA*-positive assemblies on the intact/truncated distinction instead gives a clean split: 40 carry an intact *mecR1* together with *mecI*, a complete class A complex; 22 carry a *mecR1* truncated to roughly half coverage and no *mecI*, the class B signature of SCC*mec* type IV elements typical of community-associated lineages; and 6 carry *mecA* with no *mecR1* call at all, which assembly-based calling cannot distinguish between a larger deletion and a contig break. No assembly carries *mecI* without an intact *mecR1*, none carries an intact *mecR1* without *mecI*, and neither gene occurs outside the *mecA*-positive set. The structural distinction seen in the two control strains therefore holds across the cohort with no discordant isolates. `scripts/mec_complex_classes.py` recomputes this from `results/amr_long.tsv` and writes `results/mec_complex_classes.tsv`.
 
 **85% *mecA* carriage is a property of the sample, not of the species.** Methicillin resistance is nowhere near that prevalent among *S. aureus* isolates in any real population. Public genome databases over-represent outbreak investigations, reference strains and multidrug-resistant lineages, and this figure quantifies that bias rather than describing *S. aureus* epidemiology. See Limitations.
 
 ## Acquired genes versus chromosomal point mutations
 
-AMRFinderPlus reports two different kinds of determinant under the same `AMR` element type, separated by subtype: acquired genes, and curated chromosomal point mutations. Across this cohort 77 distinct determinants were detected, and 32 of them are point mutations. Pooling the two into one burden count therefore mixes horizontal acquisition with chromosomal substitution in roughly equal measure, and those are not comparable units.
+AMRFinderPlus reports two different kinds of determinant under the same `AMR` element type, separated by subtype: acquired genes, and curated chromosomal point mutations. Across this cohort 77 distinct determinants were detected, and 33 of them are point mutations (32 reported as subtype `POINT` and one as `POINT_DISRUPT`, a curated frameshift). Pooling the two into one burden count therefore mixes horizontal acquisition with chromosomal substitution in roughly equal measure, and those are not comparable units.
 
 The non-*mec* complement here excludes the whole *mec* gene complex, *mecA*, *mecB*, *mecC*, *mecR1* and *mecI*, rather than only *mecA* and *mecC*. *mecR1* and *mecI* are SCC*mec* components and are reported as acquired genes, so leaving them in adds roughly 1.5 determinants per isolate to the *mec*-positive group and almost none to the *mec*-negative group, which would inflate the comparison with parts of the element that defines it.
 
@@ -58,26 +60,40 @@ The non-*mec* complement here excludes the whole *mec* gene complex, *mecA*, *me
 
 | Non-*mec* burden | *mec* positive (n = 68) | *mec* negative (n = 12) | Test |
 |---|---|---|---|
-| Acquired genes | median 10, IQR 8.0 to 11.2 | median 5, IQR 2.0 to 7.2 | U = 718.0, p = 2.7e-05, rank-biserial r = +0.760 |
-| Point mutations | median 4 | median 3 | difference negligible |
+| Acquired genes | median 10, IQR 8.0 to 11.0 | median 5, IQR 2.0 to 7.2 | U = 718.0, p = 2.7e-05, rank-biserial r = +0.760 |
+| Point mutations | median 4, IQR 3.0 to 4.0 | median 3, IQR 0.0 to 4.0 | U = 497.0, p = 0.22, rank-biserial r = +0.218 |
 
-The *mec*-stratified difference is carried almost entirely by acquired genes rather than by point mutations. That is consistent with SCC*mec* being a mobile element: lineages that acquire it tend to carry other mobile resistance elements, whereas point mutations arise independently under drug exposure in any genetic background.
+The *aggregate* difference is carried by acquired genes: the point mutation burden does not differ between the groups. That equality is a property of the totals and not of the distribution, and reading it as evidence that point mutations are independent of genetic background would be wrong. Four of the seven determinants that survive FDR correction in figure 4 are point mutations, and they run in both directions: `gyrA_S84L`, `parC_S80Y` and `parC_E84G` are enriched in *mec*-positive assemblies while `murA_E291D` is enriched in *mec*-negative ones. Individual point mutations are therefore strongly associated with *mec* status here, which is what lineage structure looks like, and the opposing directions cancel in a per-isolate count. The acquired-gene difference is consistent with SCC*mec* being a mobile element carried by lineages that also carry other mobile resistance elements, but neither result separates acquisition from shared ancestry.
 
-Two caveats. Only 12 of the 80 assemblies are *mec* negative, so that group is small and its interquartile range correspondingly wide. And figure 4 is computed from the pooled counts in `results/amr_matrix.tsv`, so it reflects acquired genes and point mutations together; the table above is the separated version. Figure 4's right-hand panel reports per-gene Fisher exact enrichment with Benjamini-Hochberg correction across roughly 75 determinants. With 12 *mec*-negative assemblies that test has very little power, so a sparse panel means the comparison cannot resolve per-gene differences at this sample size, not that no differences exist.
+Caveats. Only 12 of the 80 assemblies are *mec* negative, so that group is small and its interquartile range correspondingly wide, and every interval and p value reported here assumes the isolates are independent, which a clonal sample is not: see Limitations. Figure 4's left panel is computed from the pooled counts in `results/amr_matrix.tsv`, so it reflects acquired genes and point mutations together; the table above is the separated version.
+
+Figure 4's right-hand panel reports per-gene Fisher exact enrichment with Benjamini-Hochberg correction across the 72 non-*mec* determinants that are testable at this sample size. Seven survive at q < 0.05:
+
+| Determinant | *mec* positive | *mec* negative | q |
+|---|---|---|---|
+| `aadD1` | 65% | 0% | 0.0011 |
+| `gyrA_S84L` | 81% | 17% | 0.0011 |
+| `bleO` | 62% | 0% | 0.0011 |
+| `parC_S80Y` | 60% | 0% | 0.0012 |
+| `fosB` | 88% | 42% | 0.014 |
+| `murA_E291D` | 13% | 58% | 0.019 |
+| `parC_E84G` | 44% | 0% | 0.027 |
+
+With 12 *mec*-negative assemblies the test has little power, so determinants absent from this list are not shown to be evenly carried; the list is a floor on what is detectable here, not a complete account.
 
 ## Figures
 
 ![Assembly QC overview](results/figures/fig1_qc_overview.png)
 
-Figure 1. Assembly length against contig N50, and the contig-count distribution, relative to the QC thresholds applied.
+Figure 1. Assembly length against contig N50, and the contig-count distribution, relative to the length, N50 and contig-count thresholds. The GC and ambiguous-base gates are applied but not plotted. Every assembly in the cohort passed, so the panel documents the gates rather than discriminating between assemblies.
 
 ![AMR determinant prevalence](results/figures/fig2_gene_prevalence.png)
 
-Figure 2. Prevalence of each detected determinant across QC-passed assemblies, with 95% Wilson confidence intervals, grouped by drug class.
+Figure 2. Prevalence of the 25 most prevalent of the 77 detected determinants across QC-passed assemblies, with 95% Wilson confidence intervals, grouped by drug class. The intervals assume independent isolates: see Limitations.
 
 ![AMR co-occurrence](results/figures/fig3_cooccurrence_heatmap.png)
 
-Figure 3. Pairwise phi coefficient co-occurrence matrix across determinants present in 5% to 95% of assemblies.
+Figure 3. Pairwise phi coefficient co-occurrence matrix. 38 determinants fall in the 5% to 95% prevalence band and the 16 most prevalent of those are shown. *mecA*, *mecR1* and *mecI* are included here, so the strongest beta-lactam signal on the plot is between components of one cassette and is near-tautological; every other analysis in this repository excludes the complex.
 
 ![mec-stratified comparison](results/figures/fig4_meca_comparison.png)
 
@@ -91,13 +107,13 @@ NCBI holds 21,172 RefSeq *S. aureus* assemblies at the time of writing. `scripts
 python scripts/select_accessions.py --n 80 --seed 42 --max-per-bioproject 2
 ```
 
-The BioProject cap matters because a single outbreak study can contribute dozens of near-identical genomes, which would inflate apparent co-occurrence and distort the *mec*-stratified comparison. Capping reduces that effect but does not remove the underlying population structure. The resulting accession list is committed as `config/accessions_main.tsv` so the cohort is fixed, and `scripts/download_genomes.py` retrieves those exact accessions rather than querying for current assemblies.
+The BioProject cap matters because a single outbreak study can contribute dozens of near-identical genomes, which would inflate apparent co-occurrence and distort the *mec*-stratified comparison. Capping reduces that effect but does not remove the underlying population structure. Two properties of the realised sample follow from it and should be stated. The cap never bound: all 80 assemblies come from 80 distinct BioProjects, because the candidate pool admits at most two per project, so a modern multi-thousand-genome project contributes the same two entries as a single-isolate submission from 2013. The consequence is a temporal skew: 55 of the 80 assemblies were released in 2014 and 19 in 2017 or later, making this closer to a sample of the mid-2010s deposited record than of current *S. aureus* genomes. That bears on the 85% *mecA* figure and on the gene content observed. The resulting accession list is committed as `config/accessions_main.tsv` so the cohort is fixed, and `scripts/download_genomes.py` retrieves those exact accessions rather than querying for current assemblies.
 
 **The seed alone does not make the cohort reproducible.** Sampling is deterministic given the same candidate pool, but NCBI adds assemblies continuously, so re-running the selection at a later date draws from a larger pool and yields a different 80 genomes. The cohort in this repository is defined by the committed `config/accessions_main.tsv`, drawn on 2026-12-09 from 21,172 RefSeq assemblies, and that file is what reproduces these results. To draw a comparable sample at a later date, pass `--released-before` with a fixed cutoff.
 
 ## Methods
 
-**Assembly QC** (`scripts/qc_assemblies.py`). Thresholds, set in `config/config.yaml`: total length between 2.5 and 3.2 Mb, against an expected *S. aureus* chromosome of roughly 2.8 Mb, which rejects incomplete assemblies and obvious contamination; no more than 500 contigs; N50 of at least 20 kb, since highly fragmented assemblies split multi-gene cassettes such as SCC*mec* across contig boundaries; no more than 2% ambiguous bases; and GC content between 32.0 and 33.5%, since *S. aureus* occupies a narrow band near 32.8% and a GC shift is a sensitive and cheap indicator of contamination or a misassigned taxon.
+**Assembly QC** (`scripts/qc_assemblies.py`). Thresholds, set in `config/config.yaml`: total length between 2.5 and 3.2 Mb, against an expected *S. aureus* chromosome of roughly 2.8 Mb, which rejects incomplete assemblies and obvious contamination; no more than 500 contigs; N50 of at least 20 kb, since highly fragmented assemblies split multi-gene cassettes such as SCC*mec* across contig boundaries; no more than 2% ambiguous bases; and GC content between 32.0 and 33.5%, since *S. aureus* occupies a narrow band near 32.8% and a GC shift is a sensitive and cheap indicator of contamination or a misassigned taxon. GC is computed over the full assembly length including ambiguous bases rather than over unambiguous bases only, which shifts the figure by at most 0.01 percentage points at the 2% N allowance but is worth knowing when comparing against a tool that excludes them. All thresholds are required: a missing key raises rather than skipping a gate.
 
 All 80 assemblies passed. That is a consequence of the selection step rather than of permissive thresholds: restricting to RefSeq and excluding NCBI-flagged atypical assemblies removes most of the material the QC gate is designed to catch before it reaches the gate. Observed GC across the cohort ran from 32.61% to 33.12%, comfortably inside the gate.
 
@@ -130,7 +146,9 @@ bash run_all.sh main     # 80 assemblies, about 22 minutes on 4 cores
 jupyter lab notebooks/01_amr_analysis.ipynb
 ```
 
-A test run writes to `results_test/`, not `results/`, so verifying the controls cannot overwrite a main run's committed results and figures. One caveat remains: both modes write `data/raw/metadata.tsv`, so after a test run the main tables should be rebuilt by a main run rather than from the leftover metadata.
+A mode is required. `run_all.sh` with no argument exits with status 2 rather than running, because an unqualified run would send whichever accession list `config/config.yaml` points at into `results/`. A test run writes to `results_test/`, not `results/`, so verifying the controls cannot overwrite a main run's committed results and figures. One caveat remains: both modes write `data/raw/metadata.tsv`, so after a test run the main tables should be rebuilt by a main run rather than from the leftover metadata.
+
+Each run writes `run_provenance.txt` beside its results, recording the mode, the date, the AMRFinderPlus version and the resolved database release. The database release determines the calls, so pinning the software alone does not pin the result: `amrfinder_update` always fetches the current release, and a run against a later release will not reproduce these numbers exactly.
 
 `run_all.sh` fetches the AMRFinderPlus database on first use. If that download stalls, which is a known problem with NCBI's FTP host on some networks, fetch it with a resumable client instead and then let AMRFinderPlus index it:
 
@@ -189,8 +207,11 @@ scripts/
   determinant_classes.py   acquired genes versus chromosomal point mutations
   check_controls.py        asserts controls match their known mecA status
 tests/
-  test_pipeline_logic.py   N50, QC thresholds, sampling determinism, matrix builder
-  test_qc_gc_and_classes.py  GC gate and the acquired/point split
+  test_pipeline_logic.py      N50, QC thresholds, sampling determinism, matrix builder
+  test_qc_gc_and_classes.py   GC gate and the acquired/point split
+  test_mec_definition.py      notebook and scripts agree on the mec complex
+  test_metadata_parsing.py    both NCBI metadata schemas, and a missing report
+  test_readme_numbers.py      every number in this README, recomputed from results/
 notebooks/
   01_amr_analysis.ipynb    prevalence, co-occurrence, mec-stratified comparison
 results/                   committed summary tables and figures
@@ -206,14 +227,14 @@ A `CITATION.cff` file is included, so GitHub offers a formatted citation from th
 
 The analysis rests entirely on software written by other people, which should be cited in any write-up that uses these results:
 
-- **AMRFinderPlus and the Reference Gene Catalog.** Feldgarden M, Brover V, Gonzalez-Escalona N, et al. AMRFinderPlus and the Reference Gene Catalog facilitate examination of the genomic links among antimicrobial resistance, stress response, and virulence. *Scientific Reports* 2021; 11: 12728.
-- **AMRFinderPlus database curation.** Curation of the AMRFinderPlus databases: applications, functionality and impact. *Microbial Genomics* 2022.
-- **Snakemake.** Moelder F, Jablonski KP, Letcher B, et al. Sustainable data analysis with Snakemake. *F1000Research* 2021.
-- **BLAST+.** Camacho C, Coulouris G, Avagyan V, et al. BLAST+: architecture and applications. *BMC Bioinformatics* 2009; 10: 421.
-- **HMMER.** Eddy SR. Accelerated profile HMM searches. *PLoS Computational Biology* 2011; 7: e1002195.
-- **NCBI Datasets.** O'Leary NA, Cooper PS, Brister JR, et al. Exploring and retrieving sequence and metadata for species across the tree of life with NCBI Datasets. *Scientific Data* 2024.
+- **AMRFinderPlus and the Reference Gene Catalog.** Feldgarden M, Brover V, Gonzalez-Escalona N, et al. AMRFinderPlus and the Reference Gene Catalog facilitate examination of the genomic links among antimicrobial resistance, stress response, and virulence. *Scientific Reports* 2021; 11: 12728. doi:10.1038/s41598-021-91456-0
+- **AMRFinderPlus database curation.** Feldgarden M, Brover V, Fedorov B, Haft DH, Prasad AB, Klimke W. Curation of the AMRFinderPlus databases: applications, functionality and impact. *Microbial Genomics* 2022; 8(6): mgen000832. doi:10.1099/mgen.0.000832
+- **Snakemake.** Mölder F, Jablonski KP, Letcher B, et al. Sustainable data analysis with Snakemake. *F1000Research* 2021; 10: 33. doi:10.12688/f1000research.29032.3
+- **BLAST+.** Camacho C, Coulouris G, Avagyan V, et al. BLAST+: architecture and applications. *BMC Bioinformatics* 2009; 10: 421. doi:10.1186/1471-2105-10-421
+- **HMMER.** Eddy SR. Accelerated profile HMM searches. *PLoS Computational Biology* 2011; 7(10): e1002195. doi:10.1371/journal.pcbi.1002195
+- **NCBI Datasets.** O'Leary NA, Cox E, Holmes JB, et al. Exploring and retrieving sequence and metadata for species across the tree of life with NCBI Datasets. *Scientific Data* 2024; 11: 732. doi:10.1038/s41597-024-03571-y
 
-Verify author lists, volumes and page numbers against the publishers before using these in a manuscript.
+Each reference above was checked against its PubMed record on 2026-12-09. Titles, first authors, years, volumes and page numbers match, and none carried a retraction or correction notice in PubMed.
 
 Genome assemblies were retrieved from NCBI RefSeq; the individual accessions are listed in `config/accessions_main.tsv`.
 
@@ -223,8 +244,12 @@ Genome assemblies were retrieved from NCBI RefSeq; the individual accessions are
 
 **Phenotypic metadata is sparse, and what exists is free text.** `scripts/download_genomes.py` audits each BioSample record's attributes for MRSA and MSSA mentions. Three of the 80 assemblies carry a methicillin-resistance mention in a free-text attribute, 77 carry none, and no record carries an MSSA mention or antimicrobial susceptibility testing results. None of the three mentions sits in a standardised field, so they do not constitute a phenotypic reference set against which the genotypic calls could be validated. Every *mec* assignment reported here is genotypic, with no phenotypic cross-check available from the public records. Other BioSample fields are better populated: `isolation_source` carries a real value for 60 of 80 assemblies (13 are recorded literally as `missing` and 7 are blank), and `host`, `geo_loc_name` and `collection_date` are non-empty for 74, 78 and 78 records respectively, though these also contain placeholder values in places. The audit column in `data/raw/metadata.tsv` makes the gap visible rather than hiding it.
 
+**The statistical tests assume independent isolates, and these are not independent.** The Wilson intervals in figure 2 and every Fisher exact p value treat the 80 assemblies as independent draws. *S. aureus* is strongly clonal and public assemblies cluster by lineage, so the effective sample size is below 80, the confidence intervals are narrower than they should be and the p values are anticonservative. No multi-locus sequence typing or phylogenetic deduplication was performed, and the BioProject cap does not address this: in this cohort it never bound at all. Read the significance levels as a descriptive ranking rather than as calibrated error rates.
+
+**Partial and interrupted calls are counted as present.** 73 of the 1,234 calls fall below 90% reference coverage and 18 carry an internal stop codon, and all of them count as a determinant present in every prevalence, burden and enrichment figure above. For *mecR1* that is handled explicitly, because the truncation is the signal. Elsewhere it is not, so a determinant counted as present may be a fragment or a pseudogene.
+
 **Genotype is not phenotype.** Detecting a determinant or point mutation indicates genetic potential, not a measured MIC. Promoter deletions, frameshifts, transcriptional silencing and differences in permeability or efflux all mean some genotype-positive isolates test susceptible, and some genotype-negative isolates do not.
 
 **Assembly-based calling misses unassembled sequence.** AMRFinderPlus is run on assembled contigs, not reads. Determinants split across contig boundaries, collapsed in repeats, or lost when plasmids fail to assemble will be under-called or missed. The partial *mecR1* call in USA300 is a real truncation, but partial calls elsewhere may equally reflect assembly breaks rather than biology, and the two cannot be distinguished from assemblies alone.
 
-**Core genome genes are not acquired resistance.** As above, `tet(38)` and `mepA` are intrinsic to the species. Any aggregate burden figure that includes them is not a count of acquired determinants.
+**Core genome genes are not acquired resistance.** As above, `tet(38)` and `mepA` are intrinsic to the species. `fosB`, at 81% prevalence, is also chromosomally encoded and near-core in *S. aureus*, and the 33 point mutations are by definition variants of core genes, several of which behave here as lineage markers rather than as resistance determinants. The classification follows AMRFinderPlus's own element typing, which is defensible and auditable, but any aggregate burden figure that treats all of these as acquired determinants is not a count of horizontal acquisition.

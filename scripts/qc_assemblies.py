@@ -80,14 +80,19 @@ def evaluate_qc(metrics: dict[str, float | int], thresholds: dict) -> tuple[bool
 
     # GC gate. S. aureus occupies a narrow band around 32.8 percent, so a shift in
     # GC is a cheap and sensitive indicator of contamination or a misassigned taxon.
-    # Treated as optional so that configs without these keys still work.
-    gc = float(metrics.get("gc_percent", 0.0))
-    min_gc = thresholds.get("min_gc_percent")
-    max_gc = thresholds.get("max_gc_percent")
-    if min_gc is not None and gc < float(min_gc):
-        reasons.append(f"gc_percent<{min_gc}")
-    if max_gc is not None and gc > float(max_gc):
-        reasons.append(f"gc_percent>{max_gc}")
+    # Required: an absent key used to skip the gate silently, so it now raises.
+    for key in ("min_gc_percent", "max_gc_percent"):
+        if key not in thresholds:
+            raise KeyError(
+                f"config qc section has no {key}. This gate was optional once, which "
+                "meant a dropped or misspelled key disabled a contamination check "
+                "with no error and no record in the summary."
+            )
+    gc = float(metrics["gc_percent"])
+    if gc < float(thresholds["min_gc_percent"]):
+        reasons.append(f"gc_percent<{thresholds['min_gc_percent']}")
+    if gc > float(thresholds["max_gc_percent"]):
+        reasons.append(f"gc_percent>{thresholds['max_gc_percent']}")
 
     return len(reasons) == 0, reasons
 
