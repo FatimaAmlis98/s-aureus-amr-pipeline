@@ -56,7 +56,10 @@ def parse_assembly_report(report_path: Path) -> dict[str, dict]:
             acc = rec.get("accession")
             if not acc:
                 continue
-            info = rec.get("assembly_info", {})
+            # The data report inside the download zip uses camelCase, while
+            # "datasets summary --as-json-lines" uses snake_case. Accept both: reading
+            # only snake_case here silently produced a metadata file of blanks.
+            info = rec.get("assemblyInfo") or rec.get("assembly_info") or {}
             bs = info.get("biosample", {})
             attrs = {
                 a.get("name", "").lower(): a.get("value", "")
@@ -65,7 +68,7 @@ def parse_assembly_report(report_path: Path) -> dict[str, dict]:
             }
             text_blob = " | ".join(
                 [
-                    str(info.get("assembly_name", "")),
+                    str(info.get("assemblyName", info.get("assembly_name", ""))),
                     str(bs.get("description", {}).get("title", "")),
                     " ".join(f"{k}={v}" for k, v in attrs.items()),
                 ]
@@ -73,8 +76,8 @@ def parse_assembly_report(report_path: Path) -> dict[str, dict]:
             metadata_by_acc[acc] = {
                 "accession": acc,
                 "biosample": bs.get("accession", ""),
-                "assembly_level": info.get("assembly_level", ""),
-                "release_date": info.get("release_date", ""),
+                "assembly_level": info.get("assemblyLevel", info.get("assembly_level", "")),
+                "release_date": info.get("releaseDate", info.get("release_date", "")),
                 "isolation_source": attrs.get("isolation_source", ""),
                 "host": attrs.get("host", ""),
                 "geo_loc_name": attrs.get("geo_loc_name", ""),
@@ -130,6 +133,13 @@ def download_and_extract(accessions: list[str], out_fasta_dir: Path, out_metadat
             raise RuntimeError(f"Failed to retrieve non-empty genomic FASTA for: {', '.join(missing)}")
 
         meta_map = parse_assembly_report(data_root / "assembly_data_report.jsonl")
+        # Fail loudly rather than writing a metadata file of blanks. An earlier version
+        # read the wrong key case and emitted empty metadata while reporting success.
+        if not meta_map or not any(r.get("biosample") for r in meta_map.values()):
+            raise RuntimeError(
+                "Parsed no usable metadata from assembly_data_report.jsonl. The report "
+                "schema may have changed; compare its keys against parse_assembly_report()."
+            )
         fieldnames = [
             "accession",
             "biosample",
