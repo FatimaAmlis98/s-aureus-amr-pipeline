@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from mec_genes import MEC_COMPLEX_GENES
+
 EXPECTED_COL = "expected_mecA_status"
 
 
@@ -51,6 +53,21 @@ def main() -> int:
         ok = want == got
         print(f"{acc:<18} {strain:<24} {want:<10} {got:<10} {'ok' if ok else 'MISMATCH'}")
         failures += 0 if ok else 1
+
+    # A control expected negative should carry no component of the mec complex,
+    # not merely no mecA. That is the other half of what makes the control useful.
+    present_complex = [g for g in sorted(MEC_COMPLEX_GENES) if g in matrix.columns]
+    for _, row in expected.iterrows():
+        if str(row[EXPECTED_COL]).strip().lower() != "negative":
+            continue
+        acc = str(row["accession"])
+        sub = matrix.loc[matrix["accession"] == acc]
+        if sub.empty:
+            continue
+        hits = [g for g in present_complex if int(sub[g].iloc[0]) == 1]
+        if hits:
+            print(f"{acc:<18} {'':<24} {'no mec':<10} {','.join(hits):<10} MISMATCH")
+            failures += 1
 
     print()
     if failures:

@@ -7,6 +7,8 @@ import argparse
 from pathlib import Path
 import pandas as pd
 
+from mec_genes import MEC_COMPLEX_GENES, MEC_STATUS_GENES
+
 # Map AMRFinderPlus 3.x and 4.x header variations to canonical column names
 COLUMN_ALIASES = {
     "Gene symbol": "Element symbol",
@@ -114,17 +116,14 @@ def build_tables(
         matrix_df[col] = matrix_df[col].astype(int)
 
     # Define genotypic MRSA proxy strictly by mecA / mecC carriage
-    mec_cols = [c for c in ("mecA", "mecC") if c in gene_cols]
+    mec_cols = [c for c in gene_cols if c in MEC_STATUS_GENES]
     if mec_cols:
         has_mec = matrix_df[mec_cols].sum(axis=1) > 0
     else:
         has_mec = pd.Series(False, index=matrix_df.index)
 
-    # Exclude the whole mec gene complex, not only mecA and mecC. mecR1 and mecI
-    # are SCCmec components, so counting them as non-mec determinants would inflate
-    # the mec-positive group with parts of the very element that defines the group.
-    mec_complex = {"mecA", "mecB", "mecC", "mecR1", "mecI"}
-    non_mec_cols = [c for c in gene_cols if c not in mec_complex]
+    # Excludes the whole mec gene complex, not only mecA and mecC: see scripts/mec_genes.py
+    non_mec_cols = [c for c in gene_cols if c not in MEC_COMPLEX_GENES]
     matrix_df.insert(1, "mec_status", has_mec.map({True: "mec_positive", False: "mec_negative"}))
     matrix_df.insert(2, "total_amr_determinants", matrix_df[gene_cols].sum(axis=1) if gene_cols else 0)
     matrix_df.insert(3, "non_mec_amr_determinants", matrix_df[non_mec_cols].sum(axis=1) if non_mec_cols else 0)

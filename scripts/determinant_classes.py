@@ -17,14 +17,7 @@ from pathlib import Path
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
-# mec status is defined by carriage of the resistance determinant itself.
-MEC_STATUS_GENES = {"mecA", "mecC"}
-
-# The whole mec gene complex, excluded when counting the non-mec complement.
-# mecR1 and mecI are SCCmec components and are reported as acquired genes, so
-# leaving them in the non-mec count would inflate the mec-positive group with
-# parts of the element that defines the grouping.
-MEC_COMPLEX_GENES = {"mecA", "mecB", "mecC", "mecR1", "mecI"}
+from mec_genes import MEC_COMPLEX_GENES
 
 
 def classify(long_df: pd.DataFrame) -> set[str]:

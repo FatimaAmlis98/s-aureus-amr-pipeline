@@ -63,7 +63,7 @@ The non-*mec* complement here excludes the whole *mec* gene complex, *mecA*, *me
 
 The *mec*-stratified difference is carried almost entirely by acquired genes rather than by point mutations. That is consistent with SCC*mec* being a mobile element: lineages that acquire it tend to carry other mobile resistance elements, whereas point mutations arise independently under drug exposure in any genetic background.
 
-Two caveats. Only 12 of the 80 assemblies are *mec* negative, so that group is small and its interquartile range correspondingly wide. And figure 4 is computed from the pooled counts in `results/amr_matrix.tsv`, so it reflects acquired genes and point mutations together; the table above is the separated version.
+Two caveats. Only 12 of the 80 assemblies are *mec* negative, so that group is small and its interquartile range correspondingly wide. And figure 4 is computed from the pooled counts in `results/amr_matrix.tsv`, so it reflects acquired genes and point mutations together; the table above is the separated version. Figure 4's right-hand panel reports per-gene Fisher exact enrichment with Benjamini-Hochberg correction across roughly 75 determinants. With 12 *mec*-negative assemblies that test has very little power, so a sparse panel means the comparison cannot resolve per-gene differences at this sample size, not that no differences exist.
 
 ## Figures
 
@@ -221,7 +221,7 @@ Genome assemblies were retrieved from NCBI RefSeq; the individual accessions are
 
 **The cohort is a convenience sample, not a probability sample.** RefSeq assemblies reflect what has been sequenced and deposited, which is driven by outbreak investigation, reference strain curation and sequencing capacity. High-income settings and multidrug-resistant lineages are over-represented. The 85% *mecA* carriage reported above is the clearest illustration. Capping per BioProject reduces clonal duplication but residual population structure remains, so the statistical tests describe associations within this sample and should not be read as population prevalence or as causal.
 
-**Metadata is sparse and inconsistent.** Most BioSample records carry no standardised phenotypic MRSA or MSSA label and no antimicrobial susceptibility testing data. `scripts/download_genomes.py` audits the free text for MRSA and MSSA mentions and records the outcome, including where it is absent or ambiguous, so this gap is visible in `data/raw/metadata.tsv` rather than hidden.
+**Phenotypic metadata is absent, not merely sparse.** `scripts/download_genomes.py` audits each BioSample record's free text for MRSA and MSSA mentions. It recorded all 80 assemblies as `unlabeled`: not one carried a standardised phenotypic methicillin label, and none carried antimicrobial susceptibility testing data. Every *mec* assignment reported here is therefore genotypic with no phenotypic cross-check available from the public records, which is a harder constraint than it first appears. The audit column in `data/raw/metadata.tsv` makes the gap visible rather than hiding it.
 
 **Genotype is not phenotype.** Detecting a determinant or point mutation indicates genetic potential, not a measured MIC. Promoter deletions, frameshifts, transcriptional silencing and differences in permeability or efflux all mean some genotype-positive isolates test susceptible, and some genotype-negative isolates do not.
 
