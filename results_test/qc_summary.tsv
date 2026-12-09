@@ -1,0 +1,5 @@
+accession	total_length_bp	contig_count	n50_bp	l50	largest_contig_bp	gc_percent	n_fraction	qc_pass	qc_fail_reasons
+GCF_000009665.1	2903636	2	2878529	1	2878529	32.84	0.0	true	none
+GCF_000010465.1	2878897	1	2878897	1	2878897	32.89	0.0	true	none
+GCF_000013425.1	2821361	1	2821361	1	2821361	32.87	0.0	true	none
+GCF_000013465.1	2917469	4	2872769	1	2872769	32.69	0.0	true	none

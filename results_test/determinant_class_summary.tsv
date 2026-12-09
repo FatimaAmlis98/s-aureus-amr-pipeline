@@ -1,0 +1,5 @@
+accession	acquired_determinants	point_mutations	acquired_non_mec	point_non_mec	mec_status
+GCF_000009665.1	12	6	9	6	mec_positive
+GCF_000010465.1	3	2	3	2	mec_negative
+GCF_000013425.1	3	0	3	0	mec_negative
+GCF_000013465.1	8	3	6	3	mec_positive
