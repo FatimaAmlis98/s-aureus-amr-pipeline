@@ -10,6 +10,8 @@ A reproducible Snakemake workflow that calls antimicrobial resistance (AMR) dete
 
 The workflow is checked against four complete reference genomes with independently known methicillin status before being applied to the main cohort. Run it with `bash run_all.sh test`.
 
+`scripts/check_controls.py` compares the calls against the expected statuses recorded in `config/accessions_test.tsv` and exits non-zero on any mismatch, so a test run fails loudly rather than relying on the table below being checked by eye.
+
 | Accession | Strain | Known status | Called by this workflow |
 |---|---|---|---|
 | GCF_000013465.1 | USA300_FPR3757 | MRSA, SCC*mec* IVa | *mecA* at 100% identity and 100% coverage; *mecR1* partial, 55.6% coverage; *mecI* absent |
@@ -24,6 +26,8 @@ The positives and negatives fall where they should. The difference between the t
 80 assemblies, selected as described below. All 80 passed assembly QC. 1,234 AMR determinant calls were made in total.
 
 Prevalence is counted as the number of distinct assemblies carrying a determinant, not the number of calls. This matters: several genes are called more than once in a single genome, so call counts overstate prevalence. `erm(A)`, for example, produced 66 calls across 46 assemblies.
+
+The eight most prevalent of the 77 determinants detected are shown below; the full set is in `results/amr_long.tsv` and `results/amr_matrix.tsv`.
 
 | Determinant | Assemblies (of 80) | Prevalence |
 |---|---|---|
@@ -48,11 +52,13 @@ Three observations worth stating plainly.
 
 AMRFinderPlus reports two different kinds of determinant under the same `AMR` element type, separated by subtype: acquired genes, and curated chromosomal point mutations. Across this cohort 77 distinct determinants were detected, and 32 of them are point mutations. Pooling the two into one burden count therefore mixes horizontal acquisition with chromosomal substitution in roughly equal measure, and those are not comparable units.
 
+The non-*mec* complement here excludes the whole *mec* gene complex, *mecA*, *mecB*, *mecC*, *mecR1* and *mecI*, rather than only *mecA* and *mecC*. *mecR1* and *mecI* are SCC*mec* components and are reported as acquired genes, so leaving them in adds roughly 1.5 determinants per isolate to the *mec*-positive group and almost none to the *mec*-negative group, which would inflate the comparison with parts of the element that defines it.
+
 `scripts/determinant_classes.py` separates them and writes `results/determinant_class_summary.tsv`. Repeating the *mec*-stratified comparison on each class separately:
 
 | Non-*mec* burden | *mec* positive (n = 68) | *mec* negative (n = 12) | Test |
 |---|---|---|---|
-| Acquired genes | median 12, IQR 9 to 13 | median 5, IQR 2 to 7.2 | U = 760.5, p = 1.6e-06, rank-biserial r = +0.864 |
+| Acquired genes | median 10, IQR 8.0 to 11.2 | median 5, IQR 2.0 to 7.2 | U = 718.0, p = 2.7e-05, rank-biserial r = +0.760 |
 | Point mutations | median 4 | median 3 | difference negligible |
 
 The *mec*-stratified difference is carried almost entirely by acquired genes rather than by point mutations. That is consistent with SCC*mec* being a mobile element: lineages that acquire it tend to carry other mobile resistance elements, whereas point mutations arise independently under drug exposure in any genetic background.
@@ -124,6 +130,8 @@ bash run_all.sh main     # 80 assemblies, about 22 minutes on 4 cores
 jupyter lab notebooks/01_amr_analysis.ipynb
 ```
 
+A test run writes to `results_test/`, not `results/`, so verifying the controls cannot overwrite a main run's committed results and figures. One caveat remains: both modes write `data/raw/metadata.tsv`, so after a test run the main tables should be rebuilt by a main run rather than from the leftover metadata.
+
 `run_all.sh` fetches the AMRFinderPlus database on first use. If that download stalls, which is a known problem with NCBI's FTP host on some networks, fetch it with a resumable client instead and then let AMRFinderPlus index it:
 
 ```bash
@@ -179,6 +187,7 @@ scripts/
   qc_assemblies.py         contig statistics, GC, and QC gating
   build_amr_tables.py      AMRFinderPlus output to long format and binary matrix
   determinant_classes.py   acquired genes versus chromosomal point mutations
+  check_controls.py        asserts controls match their known mecA status
 tests/
   test_pipeline_logic.py   N50, QC thresholds, sampling determinism, matrix builder
   test_qc_gc_and_classes.py  GC gate and the acquired/point split

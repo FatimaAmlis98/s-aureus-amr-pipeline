@@ -17,7 +17,14 @@ from pathlib import Path
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
-MEC_GENES = {"mecA", "mecC"}
+# mec status is defined by carriage of the resistance determinant itself.
+MEC_STATUS_GENES = {"mecA", "mecC"}
+
+# The whole mec gene complex, excluded when counting the non-mec complement.
+# mecR1 and mecI are SCCmec components and are reported as acquired genes, so
+# leaving them in the non-mec count would inflate the mec-positive group with
+# parts of the element that defines the grouping.
+MEC_COMPLEX_GENES = {"mecA", "mecB", "mecC", "mecR1", "mecI"}
 
 
 def classify(long_df: pd.DataFrame) -> set[str]:
@@ -42,8 +49,8 @@ def per_isolate(long_df: pd.DataFrame, accessions: list[str], point_genes: set[s
                 "accession": acc,
                 "acquired_determinants": len(acquired),
                 "point_mutations": len(point),
-                "acquired_non_mec": len(acquired - MEC_GENES),
-                "point_non_mec": len(point - MEC_GENES),
+                "acquired_non_mec": len(acquired - MEC_COMPLEX_GENES),
+                "point_non_mec": len(point - MEC_COMPLEX_GENES),
             }
         )
     return pd.DataFrame(rows)

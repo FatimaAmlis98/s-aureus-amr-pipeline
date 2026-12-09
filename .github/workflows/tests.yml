@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 # These jobs exercise the pure-Python logic only: QC metrics and thresholds,
 # deterministic sampling, the metadata audit, AMR table building and the
 # acquired/point determinant split. AMRFinderPlus, BLAST+ and HMMER are not

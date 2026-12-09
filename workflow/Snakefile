@@ -3,6 +3,10 @@ from pathlib import Path
 
 configfile: "config/config.yaml"
 
+# Output directory, overridable so that a test run cannot overwrite a main run:
+#   snakemake --config results_dir=results_test
+RESULTS = config.get("results_dir", "results")
+
 
 def load_accessions(tsv_path: str) -> list[str]:
     with open(tsv_path, "r", encoding="utf-8") as fh:
@@ -16,9 +20,9 @@ DB_LATEST = str(Path(config["amrfinder_db_dir"]) / "latest")
 
 rule all:
     input:
-        "results/qc_summary.tsv",
-        "results/amr_long.tsv",
-        "results/amr_matrix.tsv",
+        f"{RESULTS}/qc_summary.tsv",
+        f"{RESULTS}/amr_long.tsv",
+        f"{RESULTS}/amr_matrix.tsv",
 
 
 rule download_genomes:
@@ -41,8 +45,8 @@ checkpoint qc_assemblies:
         fastas=rules.download_genomes.output.fastas,
         cfg="config/config.yaml",
     output:
-        summary="results/qc_summary.tsv",
-        passed="results/qc_passed_accessions.tsv",
+        summary=f"{RESULTS}/qc_summary.tsv",
+        passed=f"{RESULTS}/qc_passed_accessions.tsv",
     shell:
         """
         python scripts/qc_assemblies.py \
@@ -89,11 +93,11 @@ def passed_amr_tsvs(wildcards):
 rule build_amr_tables:
     input:
         tsvs=passed_amr_tsvs,
-        passed="results/qc_passed_accessions.tsv",
+        passed=f"{RESULTS}/qc_passed_accessions.tsv",
         metadata="data/raw/metadata.tsv",
     output:
-        long_tsv="results/amr_long.tsv",
-        matrix_tsv="results/amr_matrix.tsv",
+        long_tsv=f"{RESULTS}/amr_long.tsv",
+        matrix_tsv=f"{RESULTS}/amr_matrix.tsv",
     shell:
         """
         python scripts/build_amr_tables.py \

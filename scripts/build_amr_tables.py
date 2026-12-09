@@ -120,7 +120,11 @@ def build_tables(
     else:
         has_mec = pd.Series(False, index=matrix_df.index)
 
-    non_mec_cols = [c for c in gene_cols if c not in {"mecA", "mecC"}]
+    # Exclude the whole mec gene complex, not only mecA and mecC. mecR1 and mecI
+    # are SCCmec components, so counting them as non-mec determinants would inflate
+    # the mec-positive group with parts of the very element that defines the group.
+    mec_complex = {"mecA", "mecB", "mecC", "mecR1", "mecI"}
+    non_mec_cols = [c for c in gene_cols if c not in mec_complex]
     matrix_df.insert(1, "mec_status", has_mec.map({True: "mec_positive", False: "mec_negative"}))
     matrix_df.insert(2, "total_amr_determinants", matrix_df[gene_cols].sum(axis=1) if gene_cols else 0)
     matrix_df.insert(3, "non_mec_amr_determinants", matrix_df[non_mec_cols].sum(axis=1) if non_mec_cols else 0)
