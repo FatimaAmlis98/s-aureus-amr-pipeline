@@ -1,0 +1,3 @@
+determinant_class	n_mec_positive	n_mec_negative	median_mec_positive	iqr_low_mec_positive	iqr_high_mec_positive	median_mec_negative	iqr_low_mec_negative	iqr_high_mec_negative	mann_whitney_u	p_value	rank_biserial_r
+acquired	68	12	10.0	8.0	11.0	5.0	2.0	7.25	717.5	2.782114720215192e-05	0.758578431372549
+point	68	12	4.0	3.0	4.0	3.0	0.0	4.0	497.0	0.2192869803311539	0.21813725490196068

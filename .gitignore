@@ -19,7 +19,5 @@ __pycache__/
 Thumbs.db
 .vscode/
 
-# Test-mode outputs ARE committed: the validation table in the README is the
-# repository's main credibility claim, and a reader cannot check it otherwise.
-# They are confined to results_test/ so they cannot be mistaken for the cohort.
-!results_test/
+# results_test/ is deliberately NOT ignored: the validation table in the README is
+# this repository's main credibility claim and a reader cannot check it otherwise.

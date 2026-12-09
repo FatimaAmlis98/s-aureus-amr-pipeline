@@ -41,8 +41,13 @@ if [ "${MODE}" = "test" ]; then
   CONFIG_OVERRIDE="--config accessions_file=config/accessions_test.tsv results_dir=${RESULTS_DIR}"
 elif [ "${MODE}" = "main" ]; then
   if [ ! -f "config/accessions_main.tsv" ]; then
-    echo "config/accessions_main.tsv not found. Selecting 80 reproducible RefSeq assemblies (seed=42)..."
-    python scripts/select_accessions.py --n 80 --seed 42 --max-per-bioproject 2 --out config/accessions_main.tsv
+    echo "ERROR: config/accessions_main.tsv is missing." >&2
+    echo "Refusing to draw a replacement cohort automatically: NCBI grows continuously," >&2
+    echo "so a fresh draw would produce a different 80 genomes and results that no longer" >&2
+    echo "match the numbers and figures committed here. To draw a comparable cohort:" >&2
+    echo "  python scripts/select_accessions.py --n 80 --seed 42 --max-per-bioproject 2 \\" >&2
+    echo "    --released-before 2026-12-09 --out config/accessions_main.tsv" >&2
+    exit 3
   fi
   CONFIG_OVERRIDE="--config accessions_file=config/accessions_main.tsv"
 fi
@@ -71,11 +76,16 @@ python scripts/mec_complex_classes.py \
   --long "${RESULTS_DIR}/amr_long.tsv" \
   --out "${RESULTS_DIR}/mec_complex_classes.tsv"
 
+python scripts/mec_linkage.py \
+  --long "${RESULTS_DIR}/amr_long.tsv" \
+  --out "${RESULTS_DIR}/mec_linkage.tsv"
+
 if [ "${MODE}" = "test" ]; then
   echo "Checking control genomes against their known mecA status..."
   python scripts/check_controls.py \
     --expected config/accessions_test.tsv \
-    --matrix "${RESULTS_DIR}/amr_matrix.tsv"
+    --matrix "${RESULTS_DIR}/amr_matrix.tsv" \
+    --long "${RESULTS_DIR}/amr_long.tsv"
 fi
 
 echo "Running unit tests..."

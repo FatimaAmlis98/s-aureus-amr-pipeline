@@ -82,10 +82,109 @@ class TestMecComplexClasses(unittest.TestCase):
         self.assertEqual(groups["mec_positive"], {"CLASS_A", "CLASS_B", "ONLY_A"})
 
     def test_a_presence_only_view_cannot_separate_them(self) -> None:
-        """The reason this script exists: binarising coverage merges the classes."""
+        """The reason this script exists: binarising coverage merges the classes.
+
+        An earlier version of this test asserted the contents of its own fixture and
+        called nothing in the module, so it would have passed with the module deleted.
+        """
         long_df = self._long()
-        present = long_df[long_df.gene_symbol == "mecR1"].accession.tolist()
-        self.assertEqual(sorted(present), ["CLASS_A", "CLASS_B"])
+        groups = mec_complex_classes.classify(long_df)
+        binarised = long_df.assign(pct_coverage=100.0)
+        merged = mec_complex_classes.classify(binarised)
+        self.assertEqual(groups["class_B"], {"CLASS_B"})
+        self.assertEqual(merged["class_B"], set(),
+                         "with coverage discarded, no class B complex is detectable")
+        self.assertEqual(merged["class_A"], {"CLASS_A"},
+                         "CLASS_B now looks like an incomplete class A rather than class B")
+        self.assertNotEqual(groups, merged)
+
+
+class TestMecLinkage(unittest.TestCase):
+    """Excluding the mec complex is not excluding SCCmec; this measures the gap."""
+
+    def test_distance_from_meca_is_measured_per_contig(self) -> None:
+        import mec_linkage
+
+        long_df = pd.DataFrame([
+            ("A", "mecA", "ctg1", 1000.0),
+            ("A", "aadD1", "ctg1", 4000.0),      # same contig, 3 kb away
+            ("A", "blaZ", "ctg2", 500.0),        # different contig
+            ("B", "mecA", "ctg1", 2000.0),
+            ("B", "aadD1", "ctg1", 5000.0),      # same contig, 3 kb away
+            ("C", "aadD1", "ctg1", 9000.0),      # no mecA in this assembly at all
+        ], columns=["accession", "gene_symbol", "contig_id", "start"])
+        table = mec_linkage.linkage_table(long_df).set_index("gene_symbol")
+        self.assertEqual(table.loc["aadD1", "same_contig"], 2)
+        self.assertEqual(table.loc["aadD1", "median_distance_bp"], 3000)
+        self.assertEqual(table.loc["aadD1", "assemblies_with_mec"], 2,
+                         "assembly C carries no mecA and must not be counted")
+        self.assertEqual(table.loc["blaZ", "same_contig"], 0)
+        self.assertEqual(table.loc["blaZ", "different_contig"], 1)
+
+    def test_no_mec_anchor_gives_an_empty_table(self) -> None:
+        import mec_linkage
+
+        long_df = pd.DataFrame([("A", "blaZ", "ctg1", 1.0)],
+                               columns=["accession", "gene_symbol", "contig_id", "start"])
+        self.assertTrue(mec_linkage.linkage_table(long_df).empty)
+
+
+class TestBlaZAlias(unittest.TestCase):
+    def test_blapc1_is_merged_into_blaz(self) -> None:
+        """Two curated symbols for one penicillinase inflated the determinant count."""
+        df = pd.DataFrame({
+            "Gene symbol": ["blaPC1", "blaZ", "mecA"],
+            "Element type": ["AMR", "AMR", "AMR"],
+            "Element subtype": ["AMR", "AMR", "AMR"],
+            "Class": ["BETA-LACTAM", "BETA-LACTAM", "BETA-LACTAM"],
+            "Subclass": ["PENICILLIN", "PENICILLIN", "METHICILLIN"],
+            "Method": ["EXACTX"] * 3,
+            "% Coverage of reference sequence": [100.0] * 3,
+            "% Identity to reference sequence": [100.0] * 3,
+        })
+        out = build_amr_tables.normalize_amrfinder_df(df, "GCF_000000001.1")
+        self.assertNotIn("blaPC1", list(out["gene_symbol"]))
+        self.assertEqual(sorted(out["gene_symbol"]), ["blaZ", "blaZ", "mecA"])
+
+    def test_underscored_drug_class_is_normalised(self) -> None:
+        """FUSIDIC ACID and FUSIDIC_ACID would otherwise be two legend entries."""
+        df = pd.DataFrame({
+            "Gene symbol": ["fusA_V90A"],
+            "Element type": ["AMR"],
+            "Element subtype": ["POINT"],
+            "Class": ["FUSIDIC_ACID"],
+            "Subclass": ["FUSIDIC ACID"],
+            "Method": ["POINTX"],
+            "% Coverage of reference sequence": [100.0],
+            "% Identity to reference sequence": [100.0],
+        })
+        out = build_amr_tables.normalize_amrfinder_df(df, "GCF_000000001.1")
+        self.assertEqual(out["drug_class"].iloc[0], "FUSIDIC ACID")
+
+
+class TestCheckControlsRefusesToSkip(unittest.TestCase):
+    def test_missing_complex_column_exits_two(self) -> None:
+        """Skipping the structural check and then reporting success is the bug."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "expected.tsv").write_text(
+                "accession\tstrain_label\texpected_mecA_status\n"
+                "GCF_000013465.1\tUSA300\tpositive\n")
+            pd.DataFrame({"accession": ["GCF_000013465.1"], "mecA": [1]}).to_csv(
+                tmp / "matrix.tsv", sep="\t", index=False)
+            pd.DataFrame({"accession": ["GCF_000013465.1"], "gene_symbol": ["mecA"],
+                          "pct_coverage": [100.0]}).to_csv(
+                              tmp / "long.tsv", sep="\t", index=False)
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "check_controls.py"),
+                 "--expected", str(tmp / "expected.tsv"),
+                 "--matrix", str(tmp / "matrix.tsv"),
+                 "--long", str(tmp / "long.tsv")],
+                capture_output=True, text=True, cwd=str(ROOT))
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertNotIn("All", proc.stdout)
 
 
 class TestCheckControlsRejectsAWrongClass(unittest.TestCase):

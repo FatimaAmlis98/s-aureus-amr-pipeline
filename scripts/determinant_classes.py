@@ -74,24 +74,41 @@ def main() -> None:
     print(f"  point mutations: {len(point_genes)}  {sorted(point_genes)}")
     print()
 
-    pos = summary.loc[summary["mec_status"] == "mec_positive", "acquired_non_mec"]
-    neg = summary.loc[summary["mec_status"] == "mec_negative", "acquired_non_mec"]
-    print("Non-mec ACQUIRED determinant burden, mec-stratified")
-    print(f"  mec positive: n={len(pos)}  median={pos.median():.1f}  IQR={pos.quantile(.25):.1f}-{pos.quantile(.75):.1f}")
-    print(f"  mec negative: n={len(neg)}  median={neg.median():.1f}  IQR={neg.quantile(.25):.1f}-{neg.quantile(.75):.1f}")
-    if len(pos) > 0 and len(neg) > 0:
-        u, p = mannwhitneyu(pos, neg, alternative="two-sided")
-        r = 2.0 * u / (len(pos) * len(neg)) - 1.0
-        print(f"  Mann-Whitney U={u:.1f}  p={p:.4g}  rank-biserial r={r:+.3f}")
+    # Both classes get the same treatment and both are written to a file, so every
+    # statistic quoted in the README is reproducible from a committed artefact
+    # rather than from a number that only ever existed in a terminal.
+    stats_rows = []
+    for label, column in (("acquired", "acquired_non_mec"), ("point", "point_non_mec")):
+        pos = summary.loc[summary["mec_status"] == "mec_positive", column]
+        neg = summary.loc[summary["mec_status"] == "mec_negative", column]
+        print(f"Non-mec {label.upper()} burden, mec-stratified")
+        print(f"  mec positive: n={len(pos)}  median={pos.median():.1f}  "
+              f"IQR={pos.quantile(.25):.1f}-{pos.quantile(.75):.1f}")
+        print(f"  mec negative: n={len(neg)}  median={neg.median():.1f}  "
+              f"IQR={neg.quantile(.25):.1f}-{neg.quantile(.75):.1f}")
+        row = {
+            "determinant_class": label,
+            "n_mec_positive": len(pos),
+            "n_mec_negative": len(neg),
+            "median_mec_positive": pos.median(),
+            "iqr_low_mec_positive": pos.quantile(.25),
+            "iqr_high_mec_positive": pos.quantile(.75),
+            "median_mec_negative": neg.median(),
+            "iqr_low_mec_negative": neg.quantile(.25),
+            "iqr_high_mec_negative": neg.quantile(.75),
+        }
+        if len(pos) > 0 and len(neg) > 0:
+            u, p = mannwhitneyu(pos, neg, alternative="two-sided")
+            r = 2.0 * u / (len(pos) * len(neg)) - 1.0
+            print(f"  Mann-Whitney U={u:.1f}  p={p:.4g}  rank-biserial r={r:+.3f}")
+            row.update({"mann_whitney_u": u, "p_value": p, "rank_biserial_r": r})
+        stats_rows.append(row)
+        print()
 
-    ppos = summary.loc[summary["mec_status"] == "mec_positive", "point_non_mec"]
-    pneg = summary.loc[summary["mec_status"] == "mec_negative", "point_non_mec"]
-    print()
-    print("Non-mec POINT MUTATION burden, mec-stratified")
-    print(f"  mec positive: median={ppos.median():.1f}")
-    print(f"  mec negative: median={pneg.median():.1f}")
-    print()
+    stats_path = args.out.with_name("determinant_class_stats.tsv")
+    pd.DataFrame(stats_rows).to_csv(stats_path, sep="\t", index=False)
     print(f"Wrote {args.out}")
+    print(f"Wrote {stats_path}")
 
 
 if __name__ == "__main__":

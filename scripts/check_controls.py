@@ -80,29 +80,34 @@ def main() -> int:
     # The validation claim is structural: a class A complex carries an intact mecR1
     # with mecI, a class B complex carries a truncated mecR1 and no mecI. Presence or
     # absence alone cannot tell them apart, so this reads coverage from the call table.
-    if COMPLEX_COL in expected.columns:
-        if not args.long.exists():
-            print(f"ERROR: {args.long} not found, so the mec complex class cannot be "
-                  f"checked", file=sys.stderr)
-            return 2
-        groups = classify(pd.read_csv(args.long, sep="\t"))
-        observed = {}
-        for label in ("class_A", "class_B", "mecA_only"):
-            for acc in groups[label]:
-                observed[acc] = label
-        print()
-        print(f"{'accession':<18} {'strain':<24} {'expected':<10} {'observed':<10} result")
-        for _, row in expected.iterrows():
-            acc = str(row["accession"])
-            strain = str(row.get("strain_label", ""))
-            want = str(row[COMPLEX_COL]).strip()
-            got = observed.get(acc, "none")
-            # Compare case-insensitively: the group labels are class_A and class_B,
-            # and a config written as class_a must not be reported as a mismatch.
-            ok = want.casefold() == got.casefold()
-            print(f"{acc:<18} {strain:<24} {want:<10} {got:<10} "
-                  f"{'ok' if ok else 'MISMATCH'}")
-            failures += 0 if ok else 1
+    if COMPLEX_COL not in expected.columns:
+        print(f"ERROR: {args.expected} has no {COMPLEX_COL} column. The validation "
+              f"claim is structural, so skipping it silently and then reporting "
+              f"success is exactly the failure this check exists to prevent.",
+              file=sys.stderr)
+        return 2
+    if not args.long.exists():
+        print(f"ERROR: {args.long} not found, so the mec complex class cannot be "
+              f"checked", file=sys.stderr)
+        return 2
+    groups = classify(pd.read_csv(args.long, sep="\t"))
+    observed = {}
+    for label in ("class_A", "class_B", "mecA_only"):
+        for acc in groups[label]:
+            observed[acc] = label
+    print()
+    print(f"{'accession':<18} {'strain':<24} {'expected':<10} {'observed':<10} result")
+    for _, row in expected.iterrows():
+        acc = str(row["accession"])
+        strain = str(row.get("strain_label", ""))
+        want = str(row[COMPLEX_COL]).strip()
+        got = observed.get(acc, "none")
+        # Compare case-insensitively: the group labels are class_A and class_B,
+        # and a config written as class_a must not be reported as a mismatch.
+        ok = want.casefold() == got.casefold()
+        print(f"{acc:<18} {strain:<24} {want:<10} {got:<10} "
+              f"{'ok' if ok else 'MISMATCH'}")
+        failures += 0 if ok else 1
 
     print()
     if failures:

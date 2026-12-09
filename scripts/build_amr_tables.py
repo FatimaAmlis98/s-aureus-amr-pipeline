@@ -19,6 +19,15 @@ COLUMN_ALIASES = {
     "% Identity to reference sequence": "% Identity to reference",
 }
 
+# AMRFinderPlus curates blaZ and blaPC1 as separate symbols for the same
+# staphylococcal penicillinase (BlaZ and the BlaZ-family PC1 allele). Counting them
+# separately inflates the determinant total, understates beta-lactamase prevalence,
+# and makes the regulators blaI and blaR1 look more common than the enzyme they
+# regulate. Merged carriage is 55 of 80, which equals blaI exactly.
+SYMBOL_ALIASES = {
+    "blaPC1": "blaZ",
+}
+
 LONG_COLUMNS = [
     "accession",
     "gene_symbol",
@@ -43,9 +52,6 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
     VIRULENCE loci. Filtering strictly to Type == 'AMR' prevents non-antibiotic
     loci from inflating resistance determinant counts.
     """
-    if df.empty:
-        return pd.DataFrame(columns=LONG_COLUMNS)
-
     renamed = df.rename(columns=COLUMN_ALIASES).copy()
     if "Type" not in renamed.columns:
         raise KeyError(
@@ -54,6 +60,8 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
             "resistance determinants. Check COLUMN_ALIASES against the real header: "
             f"{sorted(df.columns)}"
         )
+    if df.empty:
+        return pd.DataFrame(columns=LONG_COLUMNS)
     renamed = renamed[renamed["Type"].astype(str).str.upper() == "AMR"]
 
     if renamed.empty:
@@ -62,11 +70,14 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
     out = pd.DataFrame(
         {
             "accession": accession,
-            "gene_symbol": renamed["Element symbol"].astype(str),
+            "gene_symbol": renamed["Element symbol"].astype(str).replace(SYMBOL_ALIASES),
             "element_name": renamed.get("Element name", pd.Series("", index=renamed.index)).astype(str),
             "type": renamed["Type"].astype(str),
             "subtype": renamed.get("Subtype", pd.Series("", index=renamed.index)).astype(str),
-            "drug_class": renamed.get("Class", pd.Series("", index=renamed.index)).fillna("").astype(str),
+            # AMRFinderPlus spells one class both FUSIDIC ACID and FUSIDIC_ACID, which
+            # would become two legend entries of the same colour family in figure 2.
+            "drug_class": renamed.get("Class", pd.Series("", index=renamed.index))
+            .fillna("").astype(str).str.replace("_", " ", regex=False),
             "subclass": renamed.get("Subclass", pd.Series("", index=renamed.index)).fillna("").astype(str),
             "method": renamed.get("Method", pd.Series("", index=renamed.index)).astype(str),
             "pct_coverage": pd.to_numeric(renamed.get("% Coverage of reference"), errors="coerce"),
