@@ -1,0 +1,105 @@
+import csv
+from pathlib import Path
+
+configfile: "config/config.yaml"
+
+
+def load_accessions(tsv_path: str) -> list[str]:
+    with open(tsv_path, "r", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh, delimiter="\t")
+        return sorted({row["accession"].strip() for row in reader if row.get("accession", "").strip()})
+
+
+ACCESSIONS = load_accessions(config["accessions_file"])
+DB_LATEST = str(Path(config["amrfinder_db_dir"]) / "latest")
+
+
+rule all:
+    input:
+        "results/qc_summary.tsv",
+        "results/amr_long.tsv",
+        "results/amr_matrix.tsv",
+
+
+rule download_genomes:
+    input:
+        accessions=config["accessions_file"],
+    output:
+        fastas=expand("data/raw/fasta/{acc}.fna", acc=ACCESSIONS),
+        metadata="data/raw/metadata.tsv",
+    shell:
+        """
+        python scripts/download_genomes.py \
+            --accessions {input.accessions} \
+            --fasta-dir data/raw/fasta \
+            --metadata-out {output.metadata}
+        """
+
+
+checkpoint qc_assemblies:
+    input:
+        fastas=rules.download_genomes.output.fastas,
+        cfg="config/config.yaml",
+    output:
+        summary="results/qc_summary.tsv",
+        passed="results/qc_passed_accessions.tsv",
+    shell:
+        """
+        python scripts/qc_assemblies.py \
+            --config {input.cfg} \
+            --fastas {input.fastas} \
+            --summary-out {output.summary} \
+            --passed-out {output.passed}
+        """
+
+
+rule run_amrfinder:
+    input:
+        fasta="data/raw/fasta/{acc}.fna",
+        db=DB_LATEST,
+    output:
+        tsv="data/amrfinder_raw/{acc}.tsv",
+    params:
+        organism=config["amrfinder_organism"],
+        ident_min=config["amrfinder_ident_min"],
+        coverage_min=config["amrfinder_coverage_min"],
+    threads: 2
+    shell:
+        """
+        mkdir -p data/amrfinder_raw
+        amrfinder \
+            -n {input.fasta} \
+            -d {input.db} \
+            --organism {params.organism} \
+            --plus \
+            --ident_min {params.ident_min} \
+            --coverage_min {params.coverage_min} \
+            --threads {threads} \
+            -o {output.tsv}
+        """
+
+
+def passed_amr_tsvs(wildcards):
+    ckpt = checkpoints.qc_assemblies.get(**wildcards)
+    with open(ckpt.output.passed, "r", encoding="utf-8") as fh:
+        accs = [line.strip() for line in fh if line.strip() and line.strip() != "accession"]
+    return expand("data/amrfinder_raw/{acc}.tsv", acc=accs)
+
+
+rule build_amr_tables:
+    input:
+        tsvs=passed_amr_tsvs,
+        passed="results/qc_passed_accessions.tsv",
+        metadata="data/raw/metadata.tsv",
+    output:
+        long_tsv="results/amr_long.tsv",
+        matrix_tsv="results/amr_matrix.tsv",
+    shell:
+        """
+        python scripts/build_amr_tables.py \
+            --amr-tsvs {input.tsvs} \
+            --passed-accessions {input.passed} \
+            --metadata {input.metadata} \
+            --long-out {output.long_tsv} \
+            --matrix-out {output.matrix_tsv}
+        """

@@ -1,0 +1,20 @@
+# Raw sequences, local AMRFinderPlus DB, and intermediate tool outputs
+data/*
+!data/.gitkeep
+
+# Snakemake state & logs
+.snakemake/
+logs/
+*.log
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,22 @@
+# Pipeline configuration for S. aureus AMR gene-calling workflow
+
+# Active accession list: switch between config/accessions_test.tsv (4 isolates)
+# and config/accessions_main.tsv (generated via scripts/select_accessions.py)
+accessions_file: "config/accessions_test.tsv"
+
+# Local path where `amrfinder_update -d data/amrfinder_db` installs the DB.
+# Pointing to `latest` keeps the DB path explicit and reproducible.
+amrfinder_db_dir: "data/amrfinder_db"
+
+# AMRFinderPlus organism-specific model (enables S. aureus chromosomal point-mutation calling)
+amrfinder_organism: "Staphylococcus_aureus"
+amrfinder_ident_min: -1   # use NCBI curated per-gene cutoffs
+amrfinder_coverage_min: 0.50  # Minimum reference coverage (-c); 0.50 catches genes split on contig edges
+
+# Assembly QC thresholds for Staphylococcus aureus (~2.8 Mb chromosome)
+qc:
+  min_genome_length_bp: 2500000  # Below 2.5 Mb indicates incomplete assembly or wrong taxon
+  max_genome_length_bp: 3200000  # Above 3.2 Mb suggests contamination or mixed culture
+  max_contigs: 500               # Fragmented draft assemblies split genes across contig boundaries
+  min_n50_bp: 20000              # N50 < 20 kb risks broken mobile genetic elements (e.g., SCCmec)
+  max_n_fraction: 0.02           # Reject assemblies with >2% ambiguous 'N' bases

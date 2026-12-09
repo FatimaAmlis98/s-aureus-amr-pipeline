@@ -1,0 +1,5 @@
+accession	strain_label	expected_mecA_status	notes
+GCF_000013465.1	USA300_FPR3757	positive	Complete CA-MRSA reference genome (SCCmec IVa)
+GCF_000013425.1	NCTC_8325	negative	Complete laboratory MSSA reference genome
+GCF_000009665.1	Mu50	positive	Complete HA-MRSA / VISA reference genome (SCCmec II)
+GCF_000010465.1	Newman	negative	Complete clinical MSSA reference genome
