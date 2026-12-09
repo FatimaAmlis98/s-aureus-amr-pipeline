@@ -78,6 +78,17 @@ def evaluate_qc(metrics: dict[str, float | int], thresholds: dict) -> tuple[bool
     if n_frac > thresholds["max_n_fraction"]:
         reasons.append(f"n_fraction>{thresholds['max_n_fraction']}")
 
+    # GC gate. S. aureus occupies a narrow band around 32.8 percent, so a shift in
+    # GC is a cheap and sensitive indicator of contamination or a misassigned taxon.
+    # Treated as optional so that configs without these keys still work.
+    gc = float(metrics.get("gc_percent", 0.0))
+    min_gc = thresholds.get("min_gc_percent")
+    max_gc = thresholds.get("max_gc_percent")
+    if min_gc is not None and gc < float(min_gc):
+        reasons.append(f"gc_percent<{min_gc}")
+    if max_gc is not None and gc > float(max_gc):
+        reasons.append(f"gc_percent>{max_gc}")
+
     return len(reasons) == 0, reasons
 
 

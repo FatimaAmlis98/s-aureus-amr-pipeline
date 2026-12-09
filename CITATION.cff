@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this workflow, please cite it as below."
+title: "Antimicrobial resistance determinants across public Staphylococcus aureus genome assemblies"
+abstract: >-
+  A reproducible Snakemake workflow that calls antimicrobial resistance
+  determinants in public Staphylococcus aureus RefSeq assemblies with NCBI
+  AMRFinderPlus, validated against reference genomes of known methicillin
+  status, and reports prevalence, co-occurrence and mec-stratified burden.
+authors:
+  - given-names: Fatima
+    family-names: Amlis
+repository-code: "https://github.com/FatimaAmlis98/s-aureus-amr-pipeline"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-09"
+keywords:
+  - antimicrobial resistance
+  - Staphylococcus aureus
+  - AMRFinderPlus
+  - comparative genomics
+  - Snakemake

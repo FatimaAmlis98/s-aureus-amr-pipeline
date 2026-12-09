@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+# These jobs exercise the pure-Python logic only: QC metrics and thresholds,
+# deterministic sampling, the metadata audit, AMR table building and the
+# acquired/point determinant split. AMRFinderPlus, BLAST+ and HMMER are not
+# installed here, so end-to-end gene calling is not covered by CI and must be
+# verified locally with "bash run_all.sh test" against the control genomes.
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: pip install "pandas>=2.2" "scipy>=1.13" pyyaml pytest
+      - name: Run unit tests
+        run: pytest -q tests/

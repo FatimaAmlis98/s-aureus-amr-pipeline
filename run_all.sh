@@ -36,7 +36,10 @@ fi
 echo "Running Snakemake workflow (${MODE}) with ${CORES} cores..."
 snakemake --snakefile workflow/Snakefile --cores "${CORES}" ${CONFIG_OVERRIDE}
 
+echo "Summarising acquired genes versus point mutations..."
+python scripts/determinant_classes.py
+
 echo "Running unit tests..."
-pytest -q tests/test_pipeline_logic.py
+pytest -q tests/
 
 echo "Done. Key outputs written to results/."

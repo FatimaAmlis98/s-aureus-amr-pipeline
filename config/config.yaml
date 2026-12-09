@@ -20,3 +20,9 @@ qc:
   max_contigs: 500               # Fragmented draft assemblies split genes across contig boundaries
   min_n50_bp: 20000              # N50 < 20 kb risks broken mobile genetic elements (e.g., SCCmec)
   max_n_fraction: 0.02           # Reject assemblies with >2% ambiguous 'N' bases
+
+  # GC gate: S. aureus sits near 32.8 percent. Observed range in this cohort
+  # was 32.61 to 33.12, so this window passes clean assemblies while catching
+  # contamination or a misassigned taxon, which shift GC well outside it.
+  min_gc_percent: 32.0
+  max_gc_percent: 33.5
