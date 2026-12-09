@@ -95,9 +95,11 @@ def main() -> int:
         for _, row in expected.iterrows():
             acc = str(row["accession"])
             strain = str(row.get("strain_label", ""))
-            want = str(row[COMPLEX_COL]).strip().lower()
+            want = str(row[COMPLEX_COL]).strip()
             got = observed.get(acc, "none")
-            ok = want == got
+            # Compare case-insensitively: the group labels are class_A and class_B,
+            # and a config written as class_a must not be reported as a mismatch.
+            ok = want.casefold() == got.casefold()
             print(f"{acc:<18} {strain:<24} {want:<10} {got:<10} "
                   f"{'ok' if ok else 'MISMATCH'}")
             failures += 0 if ok else 1

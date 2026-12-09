@@ -114,5 +114,41 @@ class TestCheckControlsRejectsAWrongClass(unittest.TestCase):
             self.assertIn("MISMATCH", proc.stdout)
 
 
+    def test_exit_code_is_zero_when_the_class_is_right(self) -> None:
+        """The failure path alone cannot catch a comparison that always fails.
+
+        A case-sensitivity bug made every class check report MISMATCH while the
+        test above still passed, because it only asserted a nonzero exit.
+        """
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "expected.tsv").write_text(
+                "accession\tstrain_label\texpected_mecA_status\texpected_mec_complex\n"
+                "GCF_000013465.1\tUSA300\tpositive\tclass_B\n"
+                "GCF_000009665.1\tMu50\tpositive\tclass_a\n"
+                "GCF_000013425.1\tNCTC8325\tnegative\tnone\n")
+            pd.DataFrame({"accession": ["GCF_000013465.1", "GCF_000009665.1",
+                                        "GCF_000013425.1"],
+                          "mecA": [1, 1, 0], "mecR1": [1, 1, 0],
+                          "mecI": [0, 1, 0]}).to_csv(tmp / "matrix.tsv", sep="\t", index=False)
+            pd.DataFrame({
+                "accession": ["GCF_000013465.1", "GCF_000013465.1",
+                              "GCF_000009665.1", "GCF_000009665.1", "GCF_000009665.1"],
+                "gene_symbol": ["mecA", "mecR1", "mecA", "mecR1", "mecI"],
+                "pct_coverage": [100.0, 55.56, 100.0, 100.0, 100.0],
+            }).to_csv(tmp / "long.tsv", sep="\t", index=False)
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "check_controls.py"),
+                 "--expected", str(tmp / "expected.tsv"),
+                 "--matrix", str(tmp / "matrix.tsv"),
+                 "--long", str(tmp / "long.tsv")],
+                capture_output=True, text=True, cwd=str(ROOT))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertNotIn("MISMATCH", proc.stdout)
+            self.assertIn("class_a", proc.stdout)  # mixed case in the config is accepted
+
+
 if __name__ == "__main__":
     unittest.main()
