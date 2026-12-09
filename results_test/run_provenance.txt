@@ -1,4 +1,4 @@
 run_mode: test
-run_date_utc: 2026-12-09T12:56:03Z
+run_date_utc: 2026-12-09T13:35:28Z
 amrfinder_db_version: 2026-10-29.1
 amrfinder_version: 4.2.7

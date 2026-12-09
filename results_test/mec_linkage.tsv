@@ -1,0 +1,24 @@
+gene_symbol	assemblies_with_mec	same_contig	different_contig	median_distance_bp	min_distance_bp
+ant(9)-Ia	1	2	0	864975	11828
+erm(A)	1	2	0	864115	10968
+fosB	2	2	0	2413568	2413303
+gyrA_S84L	2	2	0	35044	32098
+mecA	2	2	0	0	0
+mecR1	2	2	0	2103	2103
+mepA	2	2	0	341893	335463
+tet(38)	2	2	0	112633	106606
+aadD1	1	1	0	4173	4173
+bleO	1	1	0	4794	4794
+glpT_W355Ter	1	1	0	337447	337447
+mecI	1	1	0	3860	3860
+murA_G257D	1	1	0	2179219	2179219
+parC_S80F	1	1	0	1387659	1387659
+parC_S80Y	1	1	0	1335037	1335037
+rpoB_H481Y	1	1	0	558871	558871
+rpsJ_K57M	1	1	0	2332841	2332841
+tet(M)	1	1	0	394873	394873
+uhpT_Q240Ter	1	1	0	208233	208233
+aac(6')-Ie/aph(2'')-Ia	1	0	1		
+erm(C)	1	0	1		
+mupA	1	0	1		
+tet(K)	1	0	1		
