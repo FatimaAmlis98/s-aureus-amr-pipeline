@@ -67,7 +67,14 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
     # SYMBOL_ALIASES is a hand-written map, so a database release that adds another
     # allele of a gene already aliased here would silently go uncounted and the
     # determinant total would drift. Fail instead: the element name states the family.
-    names = renamed.get("Element name", pd.Series("", index=renamed.index)).astype(str)
+    if "Element name" not in renamed.columns:
+        raise KeyError(
+            "AMRFinderPlus output has no element-name column, so the BlaZ-family check "
+            "below cannot run and an unaliased allele would be counted as a separate "
+            "determinant. Check COLUMN_ALIASES against the real header: "
+            f"{sorted(df.columns)}"
+        )
+    names = renamed["Element name"].astype(str)
     symbols = renamed["Element symbol"].astype(str)
     stray = sorted(set(symbols[names.str.contains("BlaZ family", case=False, na=False)])
                    - set(SYMBOL_ALIASES) - {"blaZ"})
@@ -192,7 +199,13 @@ def main() -> None:
 
     passed_df = pd.read_csv(args.passed_accessions, sep="\t")
     passed_accs = passed_df["accession"].dropna().astype(str).tolist()
-    meta_df = pd.read_csv(args.metadata, sep="\t") if args.metadata and args.metadata.exists() else None
+    if args.metadata is not None and not args.metadata.exists():
+        raise FileNotFoundError(
+            f"{args.metadata} was given but does not exist. Continuing without it would "
+            "write a matrix with no metadata_mrsa_label column at all, which is a "
+            "quieter failure than the partial-metadata one guarded against below."
+        )
+    meta_df = pd.read_csv(args.metadata, sep="\t") if args.metadata else None
 
     long_df, matrix_df = build_tables(args.amr_tsvs, passed_accs, meta_df)
     args.long_out.parent.mkdir(parents=True, exist_ok=True)

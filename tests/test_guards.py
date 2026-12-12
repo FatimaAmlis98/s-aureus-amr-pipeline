@@ -31,6 +31,7 @@ class TestAmrTypeFilterIsMandatory(unittest.TestCase):
     def _frame(self, type_header: str) -> pd.DataFrame:
         return pd.DataFrame({
             "Gene symbol": ["mecA", "cspA"],
+            "Sequence name": ["methicillin-resistant PBP2a", "cold shock protein CspA"],
             type_header: ["AMR", "STRESS"],
             "Element subtype": ["AMR", "STRESS"],
             "Class": ["BETA-LACTAM", "NA"],
@@ -176,6 +177,11 @@ class TestBlaZAlias(unittest.TestCase):
         """Two curated symbols for one penicillinase inflated the determinant count."""
         df = pd.DataFrame({
             "Gene symbol": ["blaPC1", "blaZ", "mecA"],
+            "Sequence name": [
+                "BlaZ family penicillin-hydrolyzing class A beta-lactamase PC1",
+                "penicillin-hydrolyzing class A beta-lactamase BlaZ",
+                "methicillin-resistant PBP2a",
+            ],
             "Element type": ["AMR", "AMR", "AMR"],
             "Element subtype": ["AMR", "AMR", "AMR"],
             "Class": ["BETA-LACTAM", "BETA-LACTAM", "BETA-LACTAM"],
@@ -192,6 +198,7 @@ class TestBlaZAlias(unittest.TestCase):
         """FUSIDIC ACID and FUSIDIC_ACID would otherwise be two legend entries."""
         df = pd.DataFrame({
             "Gene symbol": ["fusA_V90A"],
+            "Sequence name": ["elongation factor G mutant FusA"],
             "Element type": ["AMR"],
             "Element subtype": ["POINT"],
             "Class": ["FUSIDIC_ACID"],
@@ -293,3 +300,93 @@ class TestCheckControlsRejectsAWrongClass(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBlaZFamilyGuard(unittest.TestCase):
+    """Shipped untested. Both of its fail-open paths are covered here."""
+
+    def _frame(self, symbol: str, element_name: str, name_column: str = "Sequence name"):
+        return pd.DataFrame({
+            "Gene symbol": [symbol],
+            "Element type": ["AMR"],
+            "Element subtype": ["AMR"],
+            name_column: [element_name],
+            "Class": ["BETA-LACTAM"],
+            "Subclass": ["PENICILLIN"],
+            "Method": ["ALLELEX"],
+            "% Coverage of reference sequence": [100.0],
+            "% Identity to reference sequence": [100.0],
+        })
+
+    def test_an_unaliased_family_allele_raises(self) -> None:
+        df = self._frame("blaPC2", "BlaZ family penicillin-hydrolyzing class A beta-lactamase PC2")
+        with self.assertRaises(ValueError) as caught:
+            build_amr_tables.normalize_amrfinder_df(df, "GCF_000000001.1")
+        self.assertIn("blaPC2", str(caught.exception))
+
+    def test_an_aliased_allele_passes(self) -> None:
+        df = self._frame("blaPC1", "BlaZ family penicillin-hydrolyzing class A beta-lactamase PC1")
+        out = build_amr_tables.normalize_amrfinder_df(df, "GCF_000000001.1")
+        self.assertEqual(list(out["gene_symbol"]), ["blaZ"])
+
+    def test_the_family_level_symbol_does_not_trip_it(self) -> None:
+        df = self._frame("blaZ", "penicillin-hydrolyzing class A beta-lactamase BlaZ")
+        out = build_amr_tables.normalize_amrfinder_df(df, "GCF_000000001.1")
+        self.assertEqual(list(out["gene_symbol"]), ["blaZ"])
+
+    def test_a_missing_element_name_column_raises_instead_of_disabling_the_check(self) -> None:
+        """Without this the guard silently cannot fire, which is how the Type filter
+        once failed."""
+        df = self._frame("blaPC2", "BlaZ family beta-lactamase PC2", name_column="Protein name")
+        with self.assertRaises(KeyError):
+            build_amr_tables.normalize_amrfinder_df(df, "GCF_000000001.1")
+
+
+class TestMetadataCoverageGuard(unittest.TestCase):
+    def _amr_tsv(self, tmp: Path, accession: str) -> Path:
+        path = tmp / f"{accession}.tsv"
+        pd.DataFrame({
+            "Gene symbol": ["blaZ"],
+            "Element type": ["AMR"],
+            "Element subtype": ["AMR"],
+            "Sequence name": ["penicillin-hydrolyzing class A beta-lactamase BlaZ"],
+            "Class": ["BETA-LACTAM"],
+            "Subclass": ["PENICILLIN"],
+            "Method": ["EXACTX"],
+            "% Coverage of reference sequence": [100.0],
+            "% Identity to reference sequence": [100.0],
+        }).to_csv(path, sep="\t", index=False)
+        return path
+
+    def test_metadata_covering_fewer_accessions_raises(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            paths = [self._amr_tsv(tmp, a) for a in ("GCF_1", "GCF_2")]
+            meta = pd.DataFrame({"accession": ["GCF_1"], "metadata_mrsa_label": ["unlabeled"]})
+            with self.assertRaises(RuntimeError) as caught:
+                build_amr_tables.build_tables(paths, ["GCF_1", "GCF_2"], meta)
+            self.assertIn("GCF_2", str(caught.exception))
+
+    def test_full_coverage_passes(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            paths = [self._amr_tsv(tmp, a) for a in ("GCF_1", "GCF_2")]
+            meta = pd.DataFrame({"accession": ["GCF_1", "GCF_2"],
+                                 "metadata_mrsa_label": ["unlabeled", "MRSA_labeled"]})
+            _, matrix = build_amr_tables.build_tables(paths, ["GCF_1", "GCF_2"], meta)
+            self.assertIn("metadata_mrsa_label", matrix.columns)
+
+    def test_a_metadata_superset_is_allowed(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            paths = [self._amr_tsv(tmp, "GCF_1")]
+            meta = pd.DataFrame({"accession": ["GCF_1", "GCF_9"],
+                                 "metadata_mrsa_label": ["unlabeled", "unlabeled"]})
+            _, matrix = build_amr_tables.build_tables(paths, ["GCF_1"], meta)
+            self.assertEqual(len(matrix), 1)

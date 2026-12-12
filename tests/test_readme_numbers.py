@@ -311,11 +311,14 @@ def test_the_seven_are_fully_accounted_for(readme, matrix_df):
 
     # erm(A) and ant(9)-Ia are Tn554 markers but are NOT significant here; the README
     # must not present them as part of this comparison.
+    qs = []
     for gene in ("erm(A)", "ant(9)-Ia"):
-        assert gene not in significant
-        q = float(tested.loc[tested.gene == gene, "q"].iloc[0])
-        assert f"q = 0.40 and 0.28" in readme or f"{q:.2f}" in readme, (
-            f"{gene} has q = {q:.2f} and the README should say it is not in the set")
+        assert gene not in significant, f"{gene} is now FDR-significant"
+        qs.append(float(tested.loc[tested.gene == gene, "q"].iloc[0]))
+    # Anchored and ordered: the previous version accepted a hard-coded literal, so a
+    # swap of the two q values passed.
+    assert f"(q = {qs[0]:.2f} and {qs[1]:.2f})" in readme, (
+        f"erm(A) q = {qs[0]:.2f} and ant(9)-Ia q = {qs[1]:.2f}, in that order")
 
 
 # --------------------------------------------------------------------- QC and meta
@@ -404,7 +407,46 @@ def test_control_strains_match_the_config(readme):
         assert status in line, (
             f"{row.accession} is {row.expected_mecA_status} for mecA, so its row should "
             f"say {status}; it says {line!r}")
-        assert row.expected_mec_complex.lower() != "none" or "MSSA" in line
+        # The SCCmec type stated in the README must agree with the complex class the
+        # config records: class A is types II, III, VIII; class B is I, IV, VI.
+        complex_class = row.expected_mec_complex.lower()
+        types = re.findall(r"SCC\*mec\* ([IVX]+)", line)
+        if complex_class == "class_a":
+            assert types and all(t in ("II", "III", "VIII") for t in types), (
+                f"{row.accession} is {row.expected_mec_complex}; its row claims "
+                f"SCCmec {types}, which is not a class A type")
+        elif complex_class == "class_b":
+            assert types and all(t in ("I", "IV", "VI") for t in types), (
+                f"{row.accession} is {row.expected_mec_complex}; its row claims "
+                f"SCCmec {types}, which is not a class B type")
+        else:
+            assert not types, f"{row.accession} carries no mec complex but names a type"
+        # And the called column must reflect the committed control run.
+        calls = pd.read_csv(_require(ROOT / "results_test/amr_long.tsv"), sep="\t")
+        mine = calls[calls.accession == row.accession]
+        if complex_class == "none":
+            assert mine[mine.gene_symbol.isin(["mecA", "mecR1", "mecI"])].empty
+            assert "no *mec*" in line, line
+        else:
+            mecr1 = mine.loc[mine.gene_symbol == "mecR1", "pct_coverage"]
+            assert len(mecr1) == 1, f"{row.accession}: {len(mecr1)} mecR1 calls"
+            coverage = float(mecr1.iloc[0])
+            if "% coverage" in line:
+                # A quoted figure must be the real one.
+                assert f"{coverage:.2f}% coverage" in line, (
+                    f"{row.accession} mecR1 coverage is {coverage:.2f}%; row says {line!r}")
+                assert coverage < INTACT_MIN_COVERAGE, (
+                    f"{row.accession} quotes a coverage figure but mecR1 is complete")
+            else:
+                # A row that says "complete" instead of quoting a figure must be right.
+                assert "complete" in line, (
+                    f"{row.accession} neither quotes a coverage figure nor says complete: "
+                    f"{line!r}")
+                assert coverage >= INTACT_MIN_COVERAGE, (
+                    f"{row.accession} says complete but mecR1 coverage is {coverage:.2f}%")
+            has_meci = not mine[mine.gene_symbol == "mecI"].empty
+            assert ("*mecI* absent" not in line) == has_meci, (
+                f"{row.accession}: mecI present={has_meci}, row says {line!r}")
 
 
 LOCK_NAMES = {
@@ -460,10 +502,21 @@ def test_version_table_matches_the_lock_file(readme):
     assert not others, f"the README names other database releases: {sorted(others)}"
 
 
+QC_PASS_COLUMN = "qc_pass"
+
+
 def test_qc_pass_count(readme, qc_df):
-    passed = int((qc_df.passed_qc.astype(str).str.lower().isin(["true", "yes", "1"])).sum()) \
-        if "passed_qc" in qc_df.columns else len(qc_df)
-    assert f"All {passed} passed assembly QC" in readme
+    """This once guarded on a column name that does not exist ("passed_qc"), so the
+    fallback ran unconditionally and the test would have passed with every assembly
+    failing QC."""
+    assert QC_PASS_COLUMN in qc_df.columns, (
+        f"results/qc_summary.tsv has no {QC_PASS_COLUMN} column; columns are "
+        f"{list(qc_df.columns)}")
+    flags = qc_df[QC_PASS_COLUMN].astype(str).str.strip().str.lower()
+    assert set(flags) <= {"true", "false", "yes", "no", "1", "0"}, sorted(set(flags))
+    passed = int(flags.isin(["true", "yes", "1"]).sum())
+    assert f"All {passed} passed assembly QC" in readme, f"{passed} assemblies passed"
+    assert passed == len(qc_df) or f"{len(qc_df) - passed} failed" in readme
 
 
 def test_beta_lactamase_operon_overlap(readme, matrix_df):
@@ -502,11 +555,15 @@ def test_cooccurrence_coefficients_quoted_in_the_caption(readme, matrix_df):
 def test_mec_carriage_percentage_in_prose(readme, long_df, matrix_df):
     pct = round(100 * long_df.loc[long_df.gene_symbol == "mecA", "accession"].nunique()
                 / len(matrix_df))
-    quoted = set(re.findall(r"(\d+)% \*mecA\* carriage", readme))
-    assert quoted, "the README no longer states mecA carriage as a percentage"
+    # "carriage" and "figure" are both used for the same quantity; a mutation of the
+    # third mention, phrased "the 85% *mecA* figure", escaped a carriage-only regex.
+    quoted = set(re.findall(r"(\d+)% \*mecA\* (?:carriage|figure)", readme))
+    assert len(quoted) >= 1, "the README no longer states mecA carriage as a percentage"
     assert quoted == {str(pct)}, (
         f"mecA carriage is {pct}%; the README states {sorted(quoted)} "
         "(every mention must agree, not just one of them)")
+    assert readme.count("*mecA* carriage") + readme.count("*mecA* figure") >= 3, (
+        "fewer mentions than expected; check the regex still covers all phrasings")
 
 
 def test_direction_of_the_opposing_point_mutation(readme, matrix_df):
@@ -583,3 +640,282 @@ def test_literature_constants_are_pinned(readme):
         assert constant in readme, (
             f"{constant!r} is a literature value for the SCCmec cassette span and is "
             "no longer in the README; if it was changed deliberately, change it here")
+
+
+# --------------------------------------------- claims a fourth audit got through
+
+def test_the_summary_sentence_also_adds_up(readme, matrix_df):
+    """The bold headers were checked; the sentence summarising them was not, so
+    'Two of the seven are cassette passengers' could become 'Four' with the suite
+    green, reinstating the exact claim an earlier audit forced out."""
+    tested = _fisher_table(matrix_df)
+    n = int((tested.q < 0.05).sum())
+    words = {"One": 1, "one": 1, "Two": 2, "two": 2, "Three": 3, "three": 3,
+             "Four": 4, "four": 4, "Five": 5, "five": 5, "Six": 6, "six": 6,
+             "Seven": 7, "seven": 7}
+    found = re.search(r"(\w+) of the seven are cassette passengers, (\w+) is a "
+                      r"chromosomal neighbour of the integration site, and (\w+) are "
+                      r"independent", readme)
+    assert found, "the README no longer carries the one-sentence summary of the split"
+    total = sum(words[g] for g in found.groups())
+    assert total == n, (
+        f"the summary sentence accounts for {total} determinants but {n} are "
+        f"FDR-significant: {found.group(0)!r}")
+
+
+def test_point_mutations_among_the_significant(readme, matrix_df, long_df):
+    tested = _fisher_table(matrix_df)
+    significant = set(tested.loc[tested.q < 0.05, "gene"])
+    point = set(long_df.loc[long_df.subtype.astype(str).str.startswith("POINT"),
+                            "gene_symbol"])
+    n = len(significant & point)
+    words = {3: "Three", 4: "Four", 5: "Five"}
+    assert f"{words[n]} of the seven determinants that survive FDR correction in " \
+        f"figure 4 are point mutations" in readme, f"{n} of the seven are point mutations"
+
+
+def test_linkage_numbers_repeated_in_prose(readme, long_df, qc_df):
+    """The table cells are checked; every repetition of them in prose was not, so the
+    interpretive sentences could name the wrong gene or the wrong distance."""
+    linkage = pd.read_csv(_require(ROOT / "results/mec_linkage.tsv"), sep="\t") \
+        .set_index("gene_symbol")
+
+    def kb(gene):
+        bp = float(linkage.loc[gene, "median_distance_bp"])
+        return f"{bp/1000.0:.1f} kb" if bp < 100_000 else f"{bp/1000.0:,.0f} kb"
+
+    assert f"`aadD1` is called a median {kb('aadD1')} from *mecA* and `bleO` " \
+        f"{kb('bleO')}" in readme
+    assert f"`gyrA_S84L` sits a median {kb('gyrA_S84L')} from *mecA*" in readme
+    assert f"`parC_S80Y` and `parC_E84G` at {kb('parC_S80Y')}, `murA_E291D` at " \
+        f"{kb('murA_E291D')} and `fosB` at {kb('fosB')}" in readme
+
+    same = int(linkage.loc["aadD1", "same_contig_assemblies"])
+    carriers = int(linkage.loc["aadD1", "carriers_among_mec_positive"])
+    assert f"co-located with *mecA* in {same} of its {carriers} carriers" in readme
+    for gene in ("mecR1",):
+        assert f"*{gene}* is co-located in {int(linkage.loc[gene, 'same_contig_assemblies'])}" \
+            f" of {int(linkage.loc[gene, 'carriers_among_mec_positive'])}" in readme
+
+    # the contiguity confound, the most load-bearing number in the section
+    a, b = linkage.loc["aadD1", "median_contigs_same"], linkage.loc["aadD1", "median_contigs_other"]
+    assert f"median of {float(a):g} contigs against {float(b):g} for the rest" in readme, (
+        f"aadD1's contiguity split is {a} against {b}")
+
+    # the second gyrA allele, which makes the integration-site claim a measurement
+    e88k = linkage.loc["gyrA_E88K"]
+    assert f"`gyrA_E88K` at a median {int(e88k.median_distance_bp):,} bp in " \
+        f"{int(e88k.same_contig_assemblies)} of {int(e88k.carriers_among_mec_positive)} " \
+        "carriers" in readme
+
+
+def test_contiguity_stratified_aadd1_evidence(readme, long_df, qc_df):
+    """The closed-genome distances are quoted to bound the cassette-linkage claim."""
+    contigs = dict(zip(qc_df.accession, qc_df.contig_count))
+    anchors = {}
+    for row in long_df[long_df.gene_symbol.isin(["mecA", "mecC"])].itertuples():
+        anchors.setdefault((row.accession, row.contig_id), []).append(float(row.start))
+    sub = long_df[long_df.gene_symbol == "aadD1"]
+    closed = sorted({int(min(abs(float(r.start) - s) for s in anchors[(r.accession, r.contig_id)]))
+                     for r in sub.itertuples()
+                     if contigs.get(r.accession) == 1 and (r.accession, r.contig_id) in anchors})
+    assert len(closed) == 2, f"expected two closed-genome distances, got {closed}"
+    assert f"{closed[0]:,} and {closed[1]:,} bp from *mecA*" in readme
+
+    mec_pos = set(long_df[long_df.gene_symbol.isin(["mecA", "mecC"])].accession)
+    carriers = {a for a in set(sub.accession) & mec_pos if contigs.get(a, 10**9) <= 3}
+    co = {r.accession for r in sub.itertuples()
+          if r.accession in carriers and (r.accession, r.contig_id) in anchors}
+    assert f"co-located in {len(co)} of {len(carriers)}" in readme, (
+        f"at three contigs or fewer, aadD1 co-locates in {len(co)} of {len(carriers)}")
+
+
+def test_qc_thresholds_match_the_config(readme):
+    """Every threshold quoted in Methods, against config/config.yaml."""
+    import yaml
+    cfg = yaml.safe_load(_require(ROOT / "config/config.yaml").read_text())["qc"]
+    assert f"between {cfg['min_genome_length_bp']/1e6:.1f} and " \
+        f"{cfg['max_genome_length_bp']/1e6:.1f} Mb" in readme
+    assert f"no more than {cfg['max_contigs']} contigs" in readme
+    assert f"N50 of at least {cfg['min_n50_bp']//1000} kb" in readme
+    assert f"no more than {cfg['max_n_fraction']*100:g}% ambiguous bases" in readme
+    assert f"GC content between {cfg['min_gc_percent']} and {cfg['max_gc_percent']}%" in readme
+
+
+def test_amrfinder_parameters_match_the_config(readme):
+    import yaml
+    cfg = yaml.safe_load(_require(ROOT / "config/config.yaml").read_text())
+    assert f"`--ident_min {cfg['amrfinder_ident_min']}`" in readme
+    assert f"`--coverage_min {cfg['amrfinder_coverage_min']:g}`" in readme or \
+        f"--coverage_min {cfg['amrfinder_coverage_min']}" in readme
+    assert cfg["amrfinder_organism"].replace("_", " ") in readme or \
+        cfg["amrfinder_organism"] in readme
+
+
+def test_the_removed_operon_claim_stays_removed(readme):
+    """An audit put 'the operon is intact after all' straight back with every
+    checked number still in place, because only the numbers were checked."""
+    for phrase in ("operon is intact", "intact after all"):
+        assert phrase not in readme, (
+            f"{phrase!r} was removed as false: blaZ and blaI overlap in 50 of 55, "
+            "five assemblies carry each without the other, and phi is 0.709")
+
+
+def test_version_table_rejects_rows_it_cannot_check(readme):
+    """One-directional before: a fabricated row passed because unknown names were
+    skipped, the same hole that was fixed for the layout block."""
+    in_table = False
+    unknown = []
+    for line in readme.split("\n"):
+        if line.startswith("| Component | Version |"):
+            in_table = True
+            continue
+        if in_table:
+            if not line.startswith("|"):
+                break
+            if line.startswith("|---"):
+                continue
+            name = line.strip("|").split("|")[0].strip().strip("*`")
+            if name not in LOCK_NAMES and not name.lower().startswith("amrfinderplus database"):
+                unknown.append(name)
+    assert not unknown, (
+        f"the version table has rows this test cannot check: {unknown}. Add them to "
+        "LOCK_NAMES with their lock-file package name, or remove them")
+
+
+def test_seaborn_pin_claim(readme):
+    lock = dict(re.findall(r"^  - ([a-z0-9_.\-]+)=([\w.\-]+)$",
+                           _require(ROOT / "environment.lock.yml").read_text(), re.M))
+    pinned = lock.get("seaborn")
+    assert pinned, "seaborn is not pinned in the lock file"
+    major, minor = pinned.split(".")[:2]
+    assert f"valid in the pinned {major}.{minor} and raises from " \
+        f"{major}.{int(minor) + 1}" in readme, f"seaborn is pinned at {pinned}"
+
+
+def test_completeness_table_agrees_with_the_accession_list(readme):
+    """Five of the seven fields are independently derivable, so derive them rather
+    than trusting the committed summary."""
+    table = pd.read_csv(_require(ROOT / "results/metadata_completeness.tsv"), sep="\t")
+    fields = table[table.kind == "field"].set_index("field")
+    acc = pd.read_csv(_require(ROOT / "config/accessions_main.tsv"), sep="\t",
+                      dtype=str, keep_default_na=False)
+    for field in ("biosample", "assembly_level", "release_date", "isolation_source", "host"):
+        if field not in acc.columns:
+            continue
+        values = acc[field].astype(str).str.strip()
+        blank = int((values == "").sum())
+        placeholder = int((values.str.lower() == "missing").sum())
+        assert int(fields.loc[field, "blank"]) == blank, field
+        assert int(fields.loc[field, "placeholder"]) == placeholder, field
+        assert int(fields.loc[field, "real_value"]) == len(acc) - blank - placeholder, field
+
+
+def test_prevalence_ties_and_near_miss_counts(readme, long_df):
+    prevalence = long_df.groupby("gene_symbol").accession.nunique().sort_values(ascending=False)
+    assert f"`tet(38)` and `mepA` are tied at {prevalence['tet(38)']}" in readme
+    assert f"`blaZ` and `blaI` are tied at {prevalence['blaZ']}" in readme
+    assert prevalence["tet(38)"] == prevalence["mepA"] and prevalence["blaZ"] == prevalence["blaI"]
+    assert f"behind `ant(9)-Ia` at {prevalence['ant(9)-Ia']}" in readme
+    assert f"`blaR1` at {prevalence['blaR1']} assemblies" in readme
+    assert f"`erm(A)` at {prevalence['erm(A)']} (" in readme
+    assert f"*mecI* at {prevalence['mecI']} (" in readme
+
+
+def test_figure_two_boundary_tie(readme, long_df):
+    prevalence = long_df.groupby("gene_symbol").accession.nunique().sort_values(ascending=False)
+    at_25, at_26 = int(prevalence.iloc[24]), int(prevalence.iloc[25])
+    assert at_25 == at_26, "ranks 25 and 26 are no longer tied; the caption must change"
+    assert f"Ranks 25 and 26 are tied at {at_25} assemblies" in readme
+
+
+def test_pooled_medians_in_prose(readme, matrix_df):
+    pos = matrix_df.loc[matrix_df.mec_status == "mec_positive", "non_mec_amr_determinants"]
+    neg = matrix_df.loc[matrix_df.mec_status == "mec_negative", "non_mec_amr_determinants"]
+    assert f"medians {pos.median():g} against {neg.median():g}" in readme, (
+        f"pooled medians are {pos.median():g} and {neg.median():g}")
+
+
+def test_figure_four_panel_b_gene_count(readme):
+    """The notebook plots fisher_df.head(N); the caption must say the same N."""
+    source = _require(ROOT / "notebooks/01_amr_analysis.ipynb").read_text()
+    found = re.search(r"fisher_df\.head\((\d+)\)", source)
+    assert found, "the notebook no longer takes a head() of the Fisher table"
+    words = {5: "five", 8: "eight", 10: "ten", 12: "twelve", 15: "fifteen"}
+    n = int(found.group(1))
+    assert f"the {words[n]} lowest-p determinants" in readme, (
+        f"figure 4B plots {n} determinants")
+    assert f"All {words[n]} carry their q value" in readme
+
+
+def test_erm_and_ant9_distances_in_prose(readme):
+    linkage = pd.read_csv(_require(ROOT / "results/mec_linkage.tsv"), sep="\t") \
+        .set_index("gene_symbol")
+    a = float(linkage.loc["erm(A)", "median_distance_bp"]) / 1000.0
+    b = float(linkage.loc["ant(9)-Ia", "median_distance_bp"]) / 1000.0
+    assert f"sit {a:.1f} and {b:.1f} kb from *mecA*" in readme, (
+        f"erm(A) is {a:.1f} kb and ant(9)-Ia {b:.1f} kb from mecA")
+
+
+def test_usa300_coverage_figure_in_prose(readme):
+    """The table cell was checked; the sentence repeating it below was not."""
+    calls = pd.read_csv(_require(ROOT / "results_test/amr_long.tsv"), sep="\t")
+    coverage = calls.loc[(calls.accession == "GCF_000013465.1")
+                         & (calls.gene_symbol == "mecR1"), "pct_coverage"]
+    assert len(coverage) == 1
+    assert f"The {coverage.iloc[0]:.2f}% coverage figure reported for *mecR1* in USA300" \
+        in readme, f"USA300 mecR1 coverage is {coverage.iloc[0]:.2f}%"
+
+
+def test_gc_convention_arithmetic(readme, qc_df):
+    """This claim was once wrong by 67x, so compute both figures."""
+    import yaml
+    cfg = yaml.safe_load(_require(ROOT / "config/config.yaml").read_text())["qc"]
+    mean_gc = qc_df.gc_percent.mean()
+    allowance = float(cfg["max_n_fraction"])
+    observed = float(qc_df.n_fraction.max())
+    at_allowance = mean_gc / (1 - allowance) - mean_gc
+    at_observed = mean_gc / (1 - observed) - mean_gc
+    assert f"differ by {at_allowance:.2f} percentage points" in readme, (
+        f"at the {allowance:g} allowance the conventions differ by {at_allowance:.2f} points")
+    assert f"maximum N fraction of {observed:g} they differ by {at_observed:.2f} points" \
+        in readme, f"at the observed maximum they differ by {at_observed:.2f} points"
+
+
+def test_amrfinder_flags_in_the_documented_command(readme):
+    import yaml
+    cfg = yaml.safe_load(_require(ROOT / "config/config.yaml").read_text())
+    assert f"--ident_min {cfg['amrfinder_ident_min']} " \
+        f"--coverage_min {cfg['amrfinder_coverage_min']:g}" in readme, (
+        "the documented command's flags disagree with config/config.yaml")
+
+
+def test_layout_descriptions_are_not_nonsense(readme):
+    """A mutation replaced mec_linkage.py's description with 'phylogenetic tree
+    inference from core SNPs' and the suite stayed green."""
+    expected_keywords = {
+        "mec_linkage.py": ("mecA", "distance"),
+        "mec_complex_classes.py": ("class",),
+        "metadata_completeness.py": ("metadata", "completeness", "BioSample"),
+        "check_controls.py": ("control",),
+        "test_readme_numbers.py": ("README",),
+        "build_amr_tables.py": ("matrix", "long"),
+    }
+    for line in readme.split("\n"):
+        stripped = line.strip()
+        for name, keywords in expected_keywords.items():
+            if stripped.startswith(name + " "):
+                assert any(k.lower() in stripped.lower() for k in keywords), (
+                    f"the layout description of {name} mentions none of {keywords}: "
+                    f"{stripped!r}")
+
+
+def test_pre_merge_blaz_counts_are_pinned(readme):
+    """These describe the state before the blaZ/blaPC1 merge, so they cannot be
+    recomputed from the merged tables. Pinned so an edit has to be deliberate."""
+    assert "separately they were 46 and 11 assemblies, overlapping in 2, and merged " \
+        "they are 55" in readme, (
+        "the pre-merge counts are a historical fact about blaZ and blaPC1 before "
+        "SYMBOL_ALIASES was applied; if they changed, say why here too")
+    assert "the regulator `blaI` (55) appeared more prevalent than the enzyme it " \
+        "regulates (46)" in readme

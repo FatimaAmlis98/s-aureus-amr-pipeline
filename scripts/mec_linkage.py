@@ -12,11 +12,16 @@ separated from assemblies alone.
 
 1. Carriage inside the cassette. Expected signature: a short distance AND a
    same-contig rate near 100% of carriers, which is what mecR1 (2.1 kb, 62/62) and
-   mecI (3.9 kb, 40/40) show.
+   mecI (3.9 kb, 40/40) show. Note that the rate only carries force at comparable
+   contiguity: in a closed genome every gene is on "the same contig" trivially.
 2. Residence on the chromosome near the SCCmec integration site at orfX/rlmH.
    gyrA_S84L is the worked example: 31.7 kb from mecA in 30 of 55 carriers, well
    inside the cassette's span, and a core gyrase that cannot be in SCCmec.
-3. Measurement bias. A distance can only be measured where both genes landed on
+3. Residence on a separate replicon. pUB110, which carries aadD1 and bleO, exists
+   both free and integrated in SCCmec. A plasmid-borne copy lands on its own contig
+   in a draft assembly, which is indistinguishable from a fragmented cassette. This
+   is the leading alternative for those two determinants, not a corner case.
+4. Measurement bias. A distance can only be measured where both genes landed on
    one contig, and that happens overwhelmingly in the most contiguous assemblies,
    so every median here is conditional on contiguity. The same_contig_assemblies
    and carriers columns exist so the denominator is never hidden.
@@ -44,11 +49,22 @@ def linkage_table(long_df: pd.DataFrame, qc_df: pd.DataFrame | None = None) -> p
     two copies (Tn554 in Mu50, for instance, at 11 kb and 1.7 Mb from mecA)
     contributes its nearest copy once, so the median describes a genome rather
     than averaging two unrelated loci into a number that describes neither.
+
+    Where an assembly is a single closed contig, the shorter way round the circular
+    chromosome is taken. Without this a gene 700 kb from mecA in a 2.97 Mb genome is
+    reported at 2.27 Mb, which is not a distance any pair of loci can be at. The
+    correction needs the replicon's length, so it is applied only to single-contig
+    assemblies, where total_length_bp is that length; a closed genome carrying
+    plasmids has more than one contig and is left uncorrected.
+
+    One row per determinant carried by at least one mec-positive assembly. A
+    determinant carried only by mec-negative assemblies has no anchor to measure
+    against and is omitted.
     """
     columns = ["gene_symbol", "carriers_among_mec_positive", "same_contig_assemblies",
                "same_contig_calls", "different_contig_calls", "median_distance_bp",
                "min_distance_bp", "same_contig_pct", "median_contigs_same",
-               "median_contigs_other"]
+               "median_contigs_other", "circular_corrections"]
     anchors = long_df[long_df["gene_symbol"].isin(MEC_ANCHOR_GENES)]
     if anchors.empty:
         return pd.DataFrame(columns=columns)
@@ -57,9 +73,15 @@ def linkage_table(long_df: pd.DataFrame, qc_df: pd.DataFrame | None = None) -> p
     for row in anchors.itertuples():
         starts_by_contig.setdefault((row.accession, row.contig_id), []).append(float(row.start))
     mec_accessions = set(anchors["accession"])
-    contig_counts = {}
+    contig_counts, replicon_length = {}, {}
     if qc_df is not None and "contig_count" in qc_df.columns:
         contig_counts = dict(zip(qc_df["accession"], qc_df["contig_count"]))
+        if "total_length_bp" in qc_df.columns:
+            # Only a single-contig assembly lets us treat total_length_bp as one
+            # replicon's length, which is what the circular correction needs.
+            replicon_length = {a: int(L) for a, c, L in
+                               zip(qc_df["accession"], qc_df["contig_count"],
+                                   qc_df["total_length_bp"]) if int(c) == 1}
 
     rows = []
     for gene, sub in long_df.groupby("gene_symbol"):
@@ -71,12 +93,16 @@ def linkage_table(long_df: pd.DataFrame, qc_df: pd.DataFrame | None = None) -> p
         if sub.empty:
             continue
         nearest: dict[str, float] = {}
-        same_calls = different_calls = 0
+        same_calls = different_calls = wrapped = 0
         for row in sub.itertuples():
             starts = starts_by_contig.get((row.accession, row.contig_id))
             if starts:
                 same_calls += 1
                 distance = min(abs(float(row.start) - s) for s in starts)
+                length = replicon_length.get(row.accession)
+                if length and distance > length / 2:
+                    distance = length - distance
+                    wrapped += 1
                 nearest[row.accession] = min(nearest.get(row.accession, distance), distance)
             else:
                 different_calls += 1
@@ -100,6 +126,7 @@ def linkage_table(long_df: pd.DataFrame, qc_df: pd.DataFrame | None = None) -> p
             "same_contig_pct": round(100.0 * len(same_assemblies) / carriers, 1),
             "median_contigs_same": median_contigs(same_assemblies),
             "median_contigs_other": median_contigs(other_assemblies),
+            "circular_corrections": wrapped,
         })
     out = pd.DataFrame(rows, columns=columns)
     return out.sort_values(["same_contig_assemblies", "gene_symbol"], ascending=[False, True])
