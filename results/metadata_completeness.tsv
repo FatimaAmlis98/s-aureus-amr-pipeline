@@ -1,0 +1,11 @@
+field	records	non_empty	real_value	placeholder	blank	other_placeholder_like	kind
+biosample	80	80.0	80.0	0.0	0.0	0.0	field
+assembly_level	80	80.0	80.0	0.0	0.0	0.0	field
+release_date	80	80.0	80.0	0.0	0.0	0.0	field
+isolation_source	80	73.0	60.0	13.0	7.0	0.0	field
+host	80	74.0	73.0	1.0	6.0	1.0	field
+geo_loc_name	80	78.0	76.0	2.0	2.0	0.0	field
+collection_date	80	78.0	66.0	12.0	2.0	0.0	field
+MRSA_labeled	3						label
+MSSA_labeled	0						label
+unlabeled	77						label
