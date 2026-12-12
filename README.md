@@ -25,7 +25,7 @@ The positives and negatives fall where they should. The difference between the t
 
 80 assemblies, selected as described below. All 80 passed assembly QC. 1,234 AMR determinant calls were made in total.
 
-AMRFinderPlus curates `blaZ` and `blaPC1` as separate symbols for the same staphylococcal penicillinase, and `scripts/build_amr_tables.py` merges them into `blaZ` before anything is counted. Keeping them apart inflated the determinant total and understated beta-lactamase carriage: separately they were 46 and 11 assemblies, overlapping in 2, and merged they are 55. That merge also resolves an anomaly, since 55 is exactly the carriage of `blaI`, so the *blaI*, *blaR1*, *blaZ* operon is intact after all rather than having a regulator more common than its enzyme.
+AMRFinderPlus curates `blaZ` and `blaPC1` as separate symbols for the same staphylococcal penicillinase, and `scripts/build_amr_tables.py` merges them into `blaZ` before anything is counted. Keeping them apart inflated the determinant total and understated beta-lactamase carriage: separately they were 46 and 11 assemblies, overlapping in 2, and merged they are 55. The merge also removes an artefact: before it, the regulator `blaI` (55) appeared more prevalent than the enzyme it regulates (46), which is not a thing that happens to a single operon. The two marginals are now equal at 55, but equal marginals are not the same set, and the operon is not uniformly intact: `blaZ` and `blaI` co-occur in 50 assemblies, five carry each without the other, phi is 0.709, and all three of *blaI*, *blaR1* and *blaZ* are called together in only 39 of 80. Partial calls at contig ends account for some of that and real operon disruption may account for the rest; this cohort cannot separate the two.
 
 Prevalence is counted as the number of distinct assemblies carrying a determinant, not the number of calls. This matters: several genes are called more than once in a single genome, so call counts overstate prevalence. `erm(A)`, for example, produced 66 calls across 46 assemblies.
 
@@ -67,23 +67,33 @@ The non-*mec* complement here excludes the whole *mec* gene complex, *mecA*, *me
 
 The *aggregate* difference is carried by acquired genes: the point mutation burden does not differ between the groups. That equality is a property of the totals and not of the distribution, and reading it as evidence that point mutations are independent of genetic background would be wrong. Four of the seven determinants that survive FDR correction in figure 4 are point mutations, and they run in both directions: `gyrA_S84L`, `parC_S80Y` and `parC_E84G` are enriched in *mec*-positive assemblies while `murA_E291D` is enriched in *mec*-negative ones. Individual point mutations are therefore strongly associated with *mec* status here, which is what lineage structure looks like, and the opposing directions cancel in a per-isolate count. The acquired-gene difference is consistent with SCC*mec* being a mobile element carried by lineages that also carry other mobile resistance elements, but neither result separates acquisition from shared ancestry.
 
-Caveats. Only 12 of the 80 assemblies are *mec* negative, so that group is small and its interquartile range correspondingly wide, and every interval and p value reported here assumes the isolates are independent, which a clonal sample is not: see Limitations. Figure 4's left panel is computed from the pooled counts in `results/amr_matrix.tsv`, so it reflects acquired genes and point mutations together; the table above is the separated version.
+Caveats. Only 12 of the 80 assemblies are *mec* negative, so that group is small and its interquartile range correspondingly wide, and every interval and p value reported here assumes the isolates are independent, which a clonal sample is not: see Limitations. Figure 4's left panel is computed from the pooled counts in `results/amr_matrix.tsv`, so it reflects acquired genes and point mutations together: pooled, the comparison gives U = 670.0, p = 3.95e-04 and r = +0.642, with medians 14 against 6.5. The table above is the separated version, which is the one to quote. The right panel plots the ten lowest-p determinants, of which seven clear q < 0.05; the three below the line are labelled with their q values on the figure.
 
 Figure 4's right-hand panel reports per-gene Fisher exact enrichment with Benjamini-Hochberg correction across the 71 non-*mec* determinants that are testable at this sample size. Seven survive at q < 0.05. The last two columns are the reason this section is framed the way it is:
 
-| Determinant | *mec* positive | *mec* negative | q | Same contig as *mecA* | Median distance |
+| Determinant | *mec* positive | *mec* negative | q | Measurable in | Median distance to *mecA* |
 |---|---|---|---|---|---|
-| `aadD1` | 65% | 0% | 0.0011 | 8 | **3.2 kb** |
-| `gyrA_S84L` | 81% | 17% | 0.0011 | 30 | 31.7 kb |
-| `bleO` | 62% | 0% | 0.0011 | 8 | **3.8 kb** |
-| `parC_S80Y` | 60% | 0% | 0.0012 | 2 | 1,421 kb |
-| `fosB` | 88% | 42% | 0.014 | 8 | 462 kb |
-| `murA_E291D` | 13% | 58% | 0.019 | 2 | 1,488 kb |
-| `parC_E84G` | 44% | 0% | 0.027 | 2 | 1,421 kb |
+| `aadD1` | 65% | 0% | 0.0011 | 8 of 44 carriers (18%) | **3.2 kb** |
+| `gyrA_S84L` | 81% | 17% | 0.0011 | 30 of 55 (55%) | 31.7 kb |
+| `bleO` | 62% | 0% | 0.0011 | 8 of 42 (19%) | **3.8 kb** |
+| `parC_S80Y` | 60% | 0% | 0.0012 | 2 of 41 (5%) | 1,421 kb |
+| `fosB` | 88% | 42% | 0.014 | 8 of 60 (13%) | 462 kb |
+| `murA_E291D` | 13% | 58% | 0.019 | 2 of 9 (22%) | 1,488 kb |
+| `parC_E84G` | 44% | 0% | 0.027 | 2 of 30 (7%) | 1,421 kb |
 
-**Excluding the five genes of the *mec* complex is not the same as excluding SCC*mec*.** The cassette is 20 to 60 kb and its J regions carry resistance determinants of their own. `scripts/mec_linkage.py` measures this directly from the contig and coordinate columns of `results/amr_long.tsv`: `aadD1` is called a median 3.2 kb from *mecA*, and `bleO` 3.8 kb, which is the same neighbourhood as the cassette's own regulators (*mecR1* 2.1 kb, *mecI* 3.9 kb). Both are markers of plasmid pUB110, integrated in the J3 region of SCC*mec* type II. `erm(A)` and `ant(9)-Ia`, which are the strongest pair in figure 3, sit a median 10.9 and 11.8 kb away and are Tn*554*, which inserts in the same element. Those four determinants are not independent correlates of *mec* carriage. They are passengers in the cassette being conditioned on, and no gene-level exclusion list can fix that, because the boundary of SCC*mec* cannot be determined from these assemblies.
+For comparison, the cassette's own components are measurable in every carrier: *mecR1* at 2.1 kb in 62 of 62, *mecI* at 3.9 kb in 40 of 40.
 
-**So the honest reading of this comparison is not "*mec*-positive isolates independently carry more resistance genes". It is "this is what travels with SCC*mec* in this cohort"**, which is a real and interesting result stated accurately. Three of the seven are genuinely unlinked: `parC_S80Y`, `parC_E84G` and `murA_E291D` are chromosomal point mutations a megabase or more from *mecA*, and `fosB` is 462 kb away. Those four are the ones that speak to resistance co-carriage independent of the element, and `murA_E291D` runs in the opposite direction, being enriched in *mec*-negative assemblies.
+**Excluding the five genes of the *mec* complex is not the same as excluding SCC*mec*.** The cassette is 20 to 60 kb and its J regions carry resistance determinants of their own, so a determinant can pass a gene-level exclusion and still sit inside the element. `scripts/mec_linkage.py` measures proximity directly from the contig and coordinate columns of `results/amr_long.tsv`, and the seven split three ways.
+
+**Two are plausibly cassette-linked.** `aadD1` is called a median 3.2 kb from *mecA* and `bleO` 3.8 kb, which is the neighbourhood of the cassette's own regulators, and both are markers of plasmid pUB110, which is integrated in the J3 region of SCC*mec* type II. For these two the enrichment is not independent of *mec* carriage; it is partly the element being detected twice.
+
+**One shows why proximity is not carriage.** `gyrA_S84L` sits a median 31.7 kb from *mecA*, inside the span quoted above, and is measurable in more assemblies than any other determinant here. It is also DNA gyrase: a core chromosomal gene that cannot be in SCC*mec*. The explanation is that SCC*mec* integrates at *orfX*/*rlmH*, and *gyrA* lies a short distance away on the chromosome, so "near *mecA*" and "inside the cassette" are different claims. Read the distance column with that in mind.
+
+**Four are unlinked by any reading**: `parC_S80Y` and `parC_E84G` at 1,421 kb, `murA_E291D` at 1,488 kb and `fosB` at 462 kb. These are the four that speak to resistance co-carriage independent of the element, and `murA_E291D` runs in the opposite direction, being enriched in *mec*-negative assemblies.
+
+**A caveat that limits all of this.** A distance can only be measured where both genes landed on one contig, and the "measurable in" column shows how rarely that is. `aadD1` is co-located with *mecA* in 8 of its 44 carriers; the cassette's own *mecR1* is co-located in 62 of 62. A gene genuinely 3.2 kb from *mecA* should behave like *mecR1*, so the 3.2 kb figure describes the assemblies where the configuration is visible rather than the modal configuration. Those assemblies are also the most contiguous in the cohort: a median of 5.5 contigs against 43 for the rest. The pUB110 conclusion rests on that measurement plus the known biology of the element, not on the measurement alone.
+
+**The honest summary is therefore narrower than "*mec*-positive isolates carry more resistance genes" and narrower than a blanket reframing.** Two of the seven are cassette passengers, one is a chromosomal neighbour of the integration site, and four are independent. `erm(A)` and `ant(9)-Ia` are also Tn*554* markers that sit 10.9 and 11.8 kb from *mecA* and dominate figure 3, but they are **not** in the significant set here (q = 0.40 and 0.28), so they bear on the co-occurrence figure rather than on this comparison.
 
 With 12 *mec*-negative assemblies the test has little power, so determinants absent from this list are not shown to be evenly carried; the list is a floor on what is detectable here, not a complete account.
 
@@ -99,7 +109,7 @@ Figure 2. Prevalence of the 25 most prevalent of the 76 detected determinants ac
 
 ![AMR co-occurrence](results/figures/fig3_cooccurrence_heatmap.png)
 
-Figure 3. Pairwise phi coefficient co-occurrence matrix. 37 determinants fall in the 5% to 95% prevalence band and the 16 most prevalent of those are shown. **The three strongest coefficients on the plot are all same-element artefacts rather than findings**: `aph(3')-IIIa` with `sat4` at 0.97 (the Tn*5405*-like aminoglycoside cluster), `ant(9)-Ia` with `erm(A)` at 0.97 (Tn*554*) and `aadD1` with `bleO` at 0.90 (plasmid pUB110). *mecA*, *mecR1* and *mecI* are also included, so the strongest beta-lactam signal, 0.78 between *mecA* and *mecR1*, is likewise two components of one cassette. Genes carried on one mobile element co-occur by construction; read this figure for the pairs that are not already known to be linked.
+Figure 3. Pairwise phi coefficient co-occurrence matrix. 37 determinants fall in the 5% to 95% prevalence band and the 16 most prevalent of those are shown. **The three strongest coefficients on the plot are all same-element artefacts rather than findings**: `aph(3')-IIIa` with `sat4` at 0.97 (the Tn*5405*-like aminoglycoside cluster), `ant(9)-Ia` with `erm(A)` at 0.97 (Tn*554*) and `aadD1` with `bleO` at 0.90 (plasmid pUB110). *mecA*, *mecR1* and *mecI* are also included, so the strongest beta-lactam signal, *mecA* with *mecR1* at 0.78, is likewise two components of one cassette. Genes carried on one mobile element co-occur by construction; read this figure for the pairs that are not already known to be linked.
 
 ![mec-stratified comparison](results/figures/fig4_meca_comparison.png)
 
@@ -113,7 +123,7 @@ NCBI holds 21,172 RefSeq *S. aureus* assemblies at the time of writing. `scripts
 python scripts/select_accessions.py --n 80 --seed 42 --max-per-bioproject 2
 ```
 
-The BioProject cap matters because a single outbreak study can contribute dozens of near-identical genomes, which would inflate apparent co-occurrence and distort the *mec*-stratified comparison. Capping reduces that effect but does not remove the underlying population structure. Two properties of the realised sample follow from it and should be stated. The cap binds hard, but at pool construction rather than at sampling: `select_accessions.py` truncates every BioProject to its first two eligible assemblies before drawing, so a modern multi-thousand-genome project contributes the same two candidates as a single-isolate submission from 2013. No two selected genomes share a BioProject, and in fact all 80 come from 80 distinct BioProjects, but that is a consequence of the truncation and not evidence that the cap was inactive. The consequence is a temporal skew: 55 of the 80 assemblies were released in 2014 and 19 in 2017 or later, making this closer to a sample of the mid-2010s deposited record than of current *S. aureus* genomes. That bears on the 85% *mecA* figure and on the gene content observed. The resulting accession list is committed as `config/accessions_main.tsv` so the cohort is fixed, and `scripts/download_genomes.py` retrieves those exact accessions rather than querying for current assemblies.
+The BioProject cap matters because a single outbreak study can contribute dozens of near-identical genomes, which would inflate apparent co-occurrence and distort the *mec*-stratified comparison. Capping reduces that effect but does not remove the underlying population structure. Two properties of the realised sample follow from it and should be stated. The cap binds hard, but at pool construction rather than at sampling: `select_accessions.py` shuffles each BioProject's eligible assemblies with the seeded generator and keeps two of them before drawing, so a modern multi-thousand-genome project contributes the same two candidates as a single-isolate submission from 2013. No two selected genomes share a BioProject, and in fact all 80 come from 80 distinct BioProjects, but that is a consequence of the truncation and not evidence that the cap was inactive. The consequence is a temporal skew: 55 of the 80 assemblies were released in 2014 and 19 in 2017 or later, making this closer to a sample of the mid-2010s deposited record than of current *S. aureus* genomes. That bears on the 85% *mecA* figure and on the gene content observed. The resulting accession list is committed as `config/accessions_main.tsv` so the cohort is fixed, and `scripts/download_genomes.py` retrieves those exact accessions rather than querying for current assemblies.
 
 **The seed alone does not make the cohort reproducible.** Sampling is deterministic given the same candidate pool, but NCBI adds assemblies continuously, so re-running the selection at a later date draws from a larger pool and yields a different 80 genomes. The cohort in this repository is defined by the committed `config/accessions_main.tsv`, drawn on 2026-12-09 from 21,172 RefSeq assemblies, and that file is what reproduces these results. To draw a comparable sample at a later date, pass `--released-before` with a fixed cutoff.
 
@@ -140,7 +150,7 @@ amrfinder -n <assembly.fna> -d <database> --organism Staphylococcus_aureus --plu
 
 Bioconda does not provide native Windows builds of AMRFinderPlus or Snakemake. On Windows, run this inside WSL2 on the Linux filesystem, for example `~/projects/s-aureus-amr-pipeline`, and not under `/mnt/c/`. AMRFinderPlus cannot create the symlink it needs on NTFS, and BLAST becomes very slow there.
 
-The 22 minutes is a single measurement on the machine named in `results/run_provenance.txt`, with `CORES=4` and `threads: 2` per AMRFinderPlus job, so two genomes run at a time. Treat it as an order of magnitude rather than a benchmark; download time dominates the control run and varies with the network.
+The 22 minutes is a single measurement on the laptop described under Environment, with `CORES=4` and `threads: 2` per AMRFinderPlus job, so two genomes run at a time. Treat it as an order of magnitude rather than a benchmark; download time dominates the control run and varies with the network.
 
 `environment.yml` specifies minimum versions, so a fresh install will take current releases and may call genes differently. In particular the notebook's figure 4 uses a seaborn call that is valid in the pinned 0.13 and raises from 0.14 onwards. `environment.lock.yml` pins the exact versions used for the results reported here and is the file to use when reproducing them. It was exported on linux-64 and is platform specific.
 
@@ -216,6 +226,7 @@ scripts/
   mec_genes.py             the single definition of the mec complex, imported everywhere
   mec_complex_classes.py   class A versus class B complexes, from mecR1 coverage
   mec_linkage.py           distance from each determinant to mecA, for circularity checks
+  metadata_completeness.py BioSample field completeness, so the README's counts are checkable
   check_controls.py        asserts control mecA status and mec complex class, exits non-zero on mismatch
 run_all.sh                 the entry point; requires main or test as an argument
 tests/
@@ -224,7 +235,6 @@ tests/
   test_mec_definition.py      notebook and scripts agree on the mec complex
   test_metadata_parsing.py    both NCBI metadata schemas, and a missing report
   test_guards.py              the filters, gates and control checks that must not fail open
-  test_readme_numbers.py      every number in this README, recomputed from results/
   test_readme_numbers.py      every number in this README, recomputed from results/
 notebooks/
   01_amr_analysis.ipynb    prevalence, co-occurrence, mec-stratified comparison
@@ -266,4 +276,4 @@ Genome assemblies were retrieved from NCBI RefSeq; the individual accessions are
 
 **Assembly-based calling misses unassembled sequence.** AMRFinderPlus is run on assembled contigs, not reads. Determinants split across contig boundaries, collapsed in repeats, or lost when plasmids fail to assemble will be under-called or missed. The partial *mecR1* call in USA300 is a real truncation, but partial calls elsewhere may equally reflect assembly breaks rather than biology, and the two cannot be distinguished from assemblies alone.
 
-**Core genome genes are not acquired resistance.** As above, `tet(38)` and `mepA` are intrinsic to the species. `fosB`, at 81% prevalence, is also chromosomally encoded and near-core in *S. aureus*, which makes its apparent enrichment (88% against 42%) suspect as a detection effect rather than differential carriage: a near-core gene is unlikely to be truly absent from 58% of the twelve *mec*-negative assemblies, and allelic divergence below the curated identity cutoff is the more parsimonious explanation. and the 33 point mutations are by definition variants of core genes, several of which behave here as lineage markers rather than as resistance determinants. The classification follows AMRFinderPlus's own element typing, which is defensible and auditable, but any aggregate burden figure that treats all of these as acquired determinants is not a count of horizontal acquisition.
+**Core genome genes are not acquired resistance.** As above, `tet(38)` and `mepA` are intrinsic to the species. `fosB`, at 81% prevalence, is also chromosomally encoded and near-core in *S. aureus*, which makes its apparent enrichment (88% against 42%) suspect as a detection effect rather than differential carriage: a near-core gene is unlikely to be truly absent from 58% of the twelve *mec*-negative assemblies, and allelic divergence below the curated identity cutoff is the more parsimonious explanation. The 33 point mutations are also, by definition, variants of core genes, several of which behave here as lineage markers rather than as resistance determinants. The classification follows AMRFinderPlus's own element typing, which is defensible and auditable, but any aggregate burden figure that treats all of these as acquired determinants is not a count of horizontal acquisition.

@@ -78,7 +78,12 @@ python scripts/mec_complex_classes.py \
 
 python scripts/mec_linkage.py \
   --long "${RESULTS_DIR}/amr_long.tsv" \
+  --qc "${RESULTS_DIR}/qc_summary.tsv" \
   --out "${RESULTS_DIR}/mec_linkage.tsv"
+
+python scripts/metadata_completeness.py \
+  --metadata data/raw/metadata.tsv \
+  --out "${RESULTS_DIR}/metadata_completeness.tsv"
 
 if [ "${MODE}" = "test" ]; then
   echo "Checking control genomes against their known mecA status..."

@@ -100,26 +100,67 @@ class TestMecComplexClasses(unittest.TestCase):
 
 
 class TestMecLinkage(unittest.TestCase):
-    """Excluding the mec complex is not excluding SCCmec; this measures the gap."""
+    """Proximity to mecA is measured per assembly, and the anchor is excluded."""
 
-    def test_distance_from_meca_is_measured_per_contig(self) -> None:
-        import mec_linkage
-
-        long_df = pd.DataFrame([
+    def _long(self) -> pd.DataFrame:
+        return pd.DataFrame([
             ("A", "mecA", "ctg1", 1000.0),
             ("A", "aadD1", "ctg1", 4000.0),      # same contig, 3 kb away
             ("A", "blaZ", "ctg2", 500.0),        # different contig
             ("B", "mecA", "ctg1", 2000.0),
             ("B", "aadD1", "ctg1", 5000.0),      # same contig, 3 kb away
-            ("C", "aadD1", "ctg1", 9000.0),      # no mecA in this assembly at all
+            ("C", "aadD1", "ctg1", 9000.0),      # assembly carries no mecA at all
         ], columns=["accession", "gene_symbol", "contig_id", "start"])
-        table = mec_linkage.linkage_table(long_df).set_index("gene_symbol")
-        self.assertEqual(table.loc["aadD1", "same_contig"], 2)
+
+    def test_distances_are_measured_per_contig(self) -> None:
+        import mec_linkage
+
+        table = mec_linkage.linkage_table(self._long()).set_index("gene_symbol")
+        self.assertEqual(table.loc["aadD1", "same_contig_assemblies"], 2)
         self.assertEqual(table.loc["aadD1", "median_distance_bp"], 3000)
-        self.assertEqual(table.loc["aadD1", "assemblies_with_mec"], 2,
+        self.assertEqual(table.loc["aadD1", "carriers_among_mec_positive"], 2,
                          "assembly C carries no mecA and must not be counted")
-        self.assertEqual(table.loc["blaZ", "same_contig"], 0)
-        self.assertEqual(table.loc["blaZ", "different_contig"], 1)
+        self.assertEqual(table.loc["aadD1", "same_contig_pct"], 100.0)
+        self.assertEqual(table.loc["blaZ", "same_contig_assemblies"], 0)
+        self.assertEqual(table.loc["blaZ", "different_contig_calls"], 1)
+
+    def test_the_anchor_is_not_measured_against_itself(self) -> None:
+        import mec_linkage
+
+        table = mec_linkage.linkage_table(self._long())
+        self.assertNotIn("mecA", list(table.gene_symbol),
+                         "mecA against itself is a distance of 0 that means nothing")
+
+    def test_two_copies_summarise_to_the_nearest_not_their_mean(self) -> None:
+        """Mu50 carries two Tn554 copies; the committed control table once reported
+        the mean of 11 kb and 1.72 Mb as a median, which describes neither."""
+        import mec_linkage
+
+        long_df = pd.DataFrame([
+            ("MU50", "mecA", "chr", 44995.0),
+            ("MU50", "erm(A)", "chr", 55963.0),       # 10,968 bp away
+            ("MU50", "erm(A)", "chr", 1762257.0),     # 1,717,262 bp away
+        ], columns=["accession", "gene_symbol", "contig_id", "start"])
+        row = mec_linkage.linkage_table(long_df).set_index("gene_symbol").loc["erm(A)"]
+        self.assertEqual(row["median_distance_bp"], 10968)
+        self.assertEqual(row["same_contig_calls"], 2)
+        self.assertEqual(row["same_contig_assemblies"], 1)
+        self.assertEqual(row["carriers_among_mec_positive"], 1)
+
+    def test_contiguity_confound_is_reported(self) -> None:
+        """A distance is only measurable where both genes landed on one contig, so
+        the denominator and the contig counts must be visible in the output."""
+        import mec_linkage
+
+        long_df = pd.DataFrame([
+            ("GOOD", "mecA", "ctg1", 1000.0), ("GOOD", "aadD1", "ctg1", 4000.0),
+            ("FRAG", "mecA", "ctg1", 1000.0), ("FRAG", "aadD1", "ctg9", 4000.0),
+        ], columns=["accession", "gene_symbol", "contig_id", "start"])
+        qc = pd.DataFrame({"accession": ["GOOD", "FRAG"], "contig_count": [3, 200]})
+        row = mec_linkage.linkage_table(long_df, qc).set_index("gene_symbol").loc["aadD1"]
+        self.assertEqual(row["same_contig_pct"], 50.0)
+        self.assertEqual(row["median_contigs_same"], 3.0)
+        self.assertEqual(row["median_contigs_other"], 200.0)
 
     def test_no_mec_anchor_gives_an_empty_table(self) -> None:
         import mec_linkage
@@ -127,6 +168,7 @@ class TestMecLinkage(unittest.TestCase):
         long_df = pd.DataFrame([("A", "blaZ", "ctg1", 1.0)],
                                columns=["accession", "gene_symbol", "contig_id", "start"])
         self.assertTrue(mec_linkage.linkage_table(long_df).empty)
+
 
 
 class TestBlaZAlias(unittest.TestCase):

@@ -64,6 +64,22 @@ def normalize_amrfinder_df(df: pd.DataFrame, accession: str) -> pd.DataFrame:
         return pd.DataFrame(columns=LONG_COLUMNS)
     renamed = renamed[renamed["Type"].astype(str).str.upper() == "AMR"]
 
+    # SYMBOL_ALIASES is a hand-written map, so a database release that adds another
+    # allele of a gene already aliased here would silently go uncounted and the
+    # determinant total would drift. Fail instead: the element name states the family.
+    names = renamed.get("Element name", pd.Series("", index=renamed.index)).astype(str)
+    symbols = renamed["Element symbol"].astype(str)
+    stray = sorted(set(symbols[names.str.contains("BlaZ family", case=False, na=False)])
+                   - set(SYMBOL_ALIASES) - {"blaZ"})
+    if stray:
+        raise ValueError(
+            f"{stray} are BlaZ-family alleles with no entry in SYMBOL_ALIASES. "
+            "Counting them separately would inflate the determinant total and "
+            "understate beta-lactamase carriage, as blaPC1 once did. Add them to "
+            "SYMBOL_ALIASES in this file, or decide deliberately that they are "
+            "distinct genes and record why."
+        )
+
     if renamed.empty:
         return pd.DataFrame(columns=LONG_COLUMNS)
 
@@ -147,6 +163,17 @@ def build_tables(
 
     if metadata_df is not None and not metadata_df.empty and "metadata_mrsa_label" in metadata_df.columns:
         meta_slim = metadata_df[["accession", "metadata_mrsa_label"]].drop_duplicates("accession")
+        # A left merge against metadata covering fewer accessions silently fills NaN.
+        # That is reachable: both run modes write data/raw/metadata.tsv, so a main run
+        # after a test run can meet a 4-row file and label 76 of 80 isolates with NaN.
+        uncovered = sorted(set(matrix_df["accession"]) - set(meta_slim["accession"]))
+        if uncovered:
+            raise RuntimeError(
+                f"{len(uncovered)} of {len(matrix_df)} accessions have no metadata row "
+                f"(first: {uncovered[:3]}). Their labels would merge as NaN with no error. "
+                "data/raw/metadata.tsv is shared by both run modes, so this usually means "
+                "it was last written by a test run; re-download it for this cohort."
+            )
         matrix_df = matrix_df.merge(meta_slim, on="accession", how="left")
         cols = ["accession", "mec_status", "metadata_mrsa_label", "total_amr_determinants", "non_mec_amr_determinants"] + gene_cols
         matrix_df = matrix_df[cols]
