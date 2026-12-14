@@ -628,6 +628,25 @@ def test_metadata_completeness_counts(readme):
     assert f"({placeholder} are recorded literally as `missing` and {blank} are blank)" in readme
     trio = [int(fields.loc[f, "non_empty"]) for f in ("host", "geo_loc_name", "collection_date")]
     assert f"non-empty for {trio[0]}, {trio[1]} and {trio[2]} records" in readme
+    # Non-emptiness overstates these three, so the real-value counts are stated too.
+    real = [int(fields.loc[f, "real_value"]) for f in ("host", "geo_loc_name", "collection_date")]
+    assert f"of which {real[0]}, {real[1]} and {real[2]} carry a real value" in readme, (
+        f"host, geo_loc_name and collection_date carry real values for {real}")
+    date_placeholder = int(fields.loc["collection_date", "placeholder"])
+    date_non_empty = int(fields.loc["collection_date", "non_empty"])
+    words = {11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen"}
+    assert f"{words[date_placeholder]} of its {date_non_empty} non-empty values are the " \
+        "literal `missing`" in readme, (
+        f"collection_date has {date_placeholder} placeholders of {date_non_empty} non-empty")
+    ratio = round(date_non_empty / date_placeholder)
+    words = {4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+    # Captured, not matched as a substring: "one record in six" is contained in
+    # "one record in sixty", which is exactly how a mutation of this line survived.
+    stated = re.search(r"one record in (\w+)", readme)
+    assert stated, "the README no longer states the placeholder rate as a fraction"
+    assert stated.group(1) == words[ratio], (
+        f"that is one record in {words[ratio]}; the README says one record in "
+        f"{stated.group(1)}")
 
 
 def test_literature_constants_are_pinned(readme):
